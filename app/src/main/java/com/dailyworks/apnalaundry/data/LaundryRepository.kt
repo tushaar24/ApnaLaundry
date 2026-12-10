@@ -676,6 +676,21 @@ class LaundryRepository(
         )
     }
 
+    /**
+     * Removes a khata entry put in by mistake (owner, Dec 2026: "some amount added in customer
+     * khata by mistake, how to remove?"): a khata payment (Receive payment) or an old baaki.
+     * Entries made by an order (bill, payment at delivery, paid in advance) are not touched
+     * here — they go with the order. The row becomes a tombstone (synced); the balance follows.
+     */
+    suspend fun deleteKhataEntry(entryId: String): CmdResult {
+        val e = ledgerDao.get(entryId)?.takeIf { !it.deleted } ?: return CmdResult(tr("Already removed"))
+        val removable = e.ref == null && (e.kind == LedgerKind.OLD.name || (e.kind == LedgerKind.GOT.name && e.tag == PayTag.RECEIVE.name))
+        if (!removable) return CmdResult(tr("This entry belongs to an order — edit or delete the order instead"))
+        val undo = snapshot()
+        ledgerDao.insert(e.copy(deleted = true, dirty = true, updatedAt = SyncClock.now()))
+        return CmdResult(tr("Removed {amount} from the khata", "amount" to money(e.amt)), undo)
+    }
+
     suspend fun addOldBaaki(custId: String, amount: Int): CmdResult {
         val undo = snapshot()
         ledgerDao.insert(mkEntry(custId, LedgerKind.OLD, amount).toEntity())

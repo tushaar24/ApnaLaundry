@@ -388,6 +388,7 @@ class ShopViewModel(
     fun sendBill(id: Int, mode: String = "image", contacts: String? = null) = launchCmd { repo.sendBill(id, mode, contacts) }
     fun receivePayment(custId: String, amount: Int, method: PayMethod) = launchCmd { repo.receivePayment(custId, amount, method) }
     fun addOldBaaki(custId: String, amount: Int) = launchCmd { repo.addOldBaaki(custId, amount) }
+    fun deleteKhataEntry(entryId: String) = launchCmd { repo.deleteKhataEntry(entryId) }
     fun deleteService(id: String) = launchCmd { repo.deleteService(id, allowEmpty = servicesScratch.value) }
 
     // ---- expenses (1.0.19) ----

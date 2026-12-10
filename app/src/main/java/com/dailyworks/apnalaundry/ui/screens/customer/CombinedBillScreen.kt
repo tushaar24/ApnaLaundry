@@ -122,11 +122,6 @@ fun CombinedBillScreen(shopVm: ShopViewModel, navigator: AppNavigator, custId: S
         preset = p; manual = null
     }
 
-    fun toggle(id: Int) {
-        manual = if (id in selected) selected - id else selected + id
-        preset = null
-    }
-
     Column(Modifier.fillMaxSize().background(Tokens.Bg).windowInsetsPadding(WindowInsets.systemBars)) {
         // header
         Row(
@@ -158,7 +153,10 @@ fun CombinedBillScreen(shopVm: ShopViewModel, navigator: AppNavigator, custId: S
                     to = d; if (cur.first > d) from = d
                     preset = CombinedBill.Preset.CUSTOM; manual = null
                 },
-                onToggle = ::toggle,
+                // A lambda over this draw's [selected] — not `::toggle`: the Compose compiler kept
+                // that local function reference from the first draw, so after "Clear all" a tap
+                // worked on the month's old selection and ticked every other order (C J Studio, 30 Nov).
+                onToggle = { id -> manual = if (id in selected) selected - id else selected + id; preset = null },
                 onAll = { on -> manual = if (on) all.map { it.id }.toSet() else emptySet(); preset = null },
                 modifier = Modifier.weight(1f),
             )

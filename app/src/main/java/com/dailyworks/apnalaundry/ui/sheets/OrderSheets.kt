@@ -90,7 +90,11 @@ fun CollectPaymentSheet(state: LaundryState, orderId: Int, vm: ShopViewModel, on
     val oldBal = Selectors.balance(state, o.custId, o.id)
     val billDue = total - pre
     val due = billDue + oldBal
-    var payAmt by remember { mutableStateOf(max(0, due).toString()) }
+    // Nothing to collect (paid in advance / advance covers it): the box starts empty and
+    // "Mark delivered" hands it over — Got cash / Got UPI stay for extra money only.
+    // Before Dec 2026 the box said ₹0, both buttons were off and owners typed ₹1 to deliver.
+    val nothingDue = due <= 0
+    var payAmt by remember { mutableStateOf(if (nothingDue) "" else due.toString()) }
     // Part cash, part UPI: two boxes; UPI follows "amount − cash" until typed in.
     var split by remember { mutableStateOf(false) }
     var cashText by remember { mutableStateOf("") }
@@ -137,7 +141,7 @@ fun CollectPaymentSheet(state: LaundryState, orderId: Int, vm: ShopViewModel, on
                 FieldBox(value = payAmt, onValueChange = { payAmt = it.filter { ch -> ch.isDigit() }.take(6) }, prefix = "₹", height = 56.dp, keyboardType = KeyboardType.Number, textStyle = bric(22, FontWeight.Bold))
 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PillChip(tr("Full {amount}", "amount" to Money.rupees(max(0, due))), payAmt == max(0, due).toString()) { payAmt = max(0, due).toString() }
+                    if (!nothingDue) PillChip(tr("Full {amount}", "amount" to Money.rupees(max(0, due))), payAmt == max(0, due).toString()) { payAmt = max(0, due).toString() }
                     if (oldBal > 0 && billDue > 0) PillChip(tr("Only this bill {amount}", "amount" to Money.rupees(billDue)), payAmt == billDue.toString()) { payAmt = billDue.toString() }
                 }
             } else {
@@ -166,6 +170,7 @@ fun CollectPaymentSheet(state: LaundryState, orderId: Int, vm: ShopViewModel, on
             }
 
             val (prevBg, prevFg, prevText) = when {
+                nothingDue && got == 0 -> Triple(Tokens.NeutralFill, Tokens.Ink, tr("Already paid — nothing to collect"))
                 (if (split) cashText.isEmpty() && upiText.isEmpty() else payAmt.isEmpty()) -> Triple(Tokens.Bg, Tokens.Muted, tr("Type the amount you got"))
                 left > 0 -> Triple(Tokens.OrangeLight, Tokens.OrangeDeep, tr("{amount} will stay in khata (baaki)", "amount" to Money.rupees(left)))
                 left < 0 -> Triple(Tokens.BlueLight, Tokens.BlueText, tr("{amount} extra — kept as advance", "amount" to Money.rupees(left)))
@@ -178,7 +183,9 @@ fun CollectPaymentSheet(state: LaundryState, orderId: Int, vm: ShopViewModel, on
             // The guide: what the three ways out mean, arrow at the buttons.
             if (tour == TourStage.STATUS && !split) TourTip(TourSteps.paySheet)
 
-            if (!split) {
+            if (nothingDue && !split && got == 0) {
+                PrimaryButton(tr("Mark delivered"), height = 56.dp) { vm.deliver(orderId, 0, PayMethod.NONE); onDismiss() }
+            } else if (!split) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(tr("Got cash"), Modifier.weight(1f), enabled = got > 0, height = 56.dp) { vm.deliver(orderId, got, PayMethod.CASH); onDismiss() }
                     PrimaryButton(tr("Got UPI"), Modifier.weight(1f), enabled = got > 0, height = 56.dp) { vm.deliver(orderId, got, PayMethod.UPI); onDismiss() }
@@ -201,7 +208,7 @@ fun CollectPaymentSheet(state: LaundryState, orderId: Int, vm: ShopViewModel, on
                     split = !split
                 }.padding(vertical = 4.dp),
             )
-            Box(Modifier.fillMaxWidth().height(48.dp).rounded(14.dp).background(Tokens.NeutralFill).tap { vm.deliver(orderId, 0, PayMethod.NONE); onDismiss() }, contentAlignment = Alignment.Center) {
+            if (!nothingDue) Box(Modifier.fillMaxWidth().height(48.dp).rounded(14.dp).background(Tokens.NeutralFill).tap { vm.deliver(orderId, 0, PayMethod.NONE); onDismiss() }, contentAlignment = Alignment.Center) {
                 Text(tr("Nothing now · add all to khata"), style = fig(15, FontWeight.Bold, Tokens.InkSecondary))
             }
         }

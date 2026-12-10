@@ -75,6 +75,7 @@ import kotlin.math.min
 private data class KhataRow(
     val title: String, val sub: String, val amount: String, val amtColor: Color,
     val after: String, val isAdd: Boolean, val icBg: Color, val icFg: Color,
+    val removableId: String? = null, // a khata payment / old baaki the owner may remove (put in by mistake)
 )
 
 @Composable
@@ -190,7 +191,17 @@ fun CustomerScreen(shopVm: ShopViewModel, navigator: AppNavigator, custId: Strin
             if (tab == "khata") {
                 val rows = remember(state, custId) { khataRows(state, custId) }
                 if (rows.isEmpty()) Text(tr("No khata entries yet"), style = fig(14, color = Tokens.Muted))
-                rows.forEach { KhataRowView(it) }
+                var removing by remember { mutableStateOf<KhataRow?>(null) }
+                rows.forEach { r -> KhataRowView(r, onRemove = if (acc.isOwner && r.removableId != null) ({ removing = r }) else null) }
+                removing?.let { r ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { removing = null },
+                        title = { Text(tr("Remove this entry?")) },
+                        text = { Text(tr("{title} {amount} will be removed from {name}'s khata. Use this only if it was put in by mistake.", "title" to r.title, "amount" to r.amount, "name" to nm)) },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { r.removableId?.let { shopVm.deleteKhataEntry(it) }; removing = null }) { Text(tr("Remove"), color = Tokens.OrangeText) } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { removing = null }) { Text(tr("Keep")) } },
+                    )
+                }
             } else {
                 if (mine.isEmpty()) Text(tr("No orders yet"), style = fig(14, color = Tokens.Muted))
                 mine.forEach { o -> OrderMiniRow(state, o) { navigator.openOrder(o.id, "customer") } }
@@ -230,7 +241,9 @@ private fun khataRows(state: com.dailyworks.apnalaundry.domain.LaundryState, cus
             }
         }
         val fg = if (isAdd) Tokens.OrangeText else Tokens.BlueText
+        val removable = e.ref == null && (e.kind == LedgerKind.OLD || (e.kind == LedgerKind.GOT && e.tag == PayTag.RECEIVE))
         KhataRow(
+            removableId = if (removable) e.id else null,
             title = title, sub = sub, amount = (if (isAdd) "+ " else "− ") + Money.rupees(e.amt), amtColor = fg,
             after = balWord(run), isAdd = isAdd,
             icBg = if (isAdd) Tokens.OrangeLight else Tokens.BlueLight, icFg = if (isAdd) Tokens.OrangeText else Tokens.BlueText,
@@ -252,13 +265,14 @@ private fun khataRows(state: com.dailyworks.apnalaundry.domain.LaundryState, cus
 }
 
 @Composable
-private fun KhataRowView(r: KhataRow) {
+private fun KhataRowView(r: KhataRow, onRemove: (() -> Unit)? = null) {
     AppCard {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().then(if (onRemove != null) Modifier.tap(onClick = onRemove) else Modifier).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(r.title, style = fig(15, FontWeight.Bold))
                 Text(r.sub, style = fig(12, color = Tokens.Muted))
                 Text(r.after, style = fig(12, FontWeight.SemiBold, Tokens.Muted))
+                if (onRemove != null) Text(tr("Tap to remove if put in by mistake"), style = fig(11, color = Tokens.Muted))
             }
             Text(r.amount, style = fig(16, FontWeight.Bold, r.amtColor), maxLines = 1, softWrap = false)
         }
