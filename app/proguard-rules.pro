@@ -36,6 +36,8 @@
 # Loads optional modules (push, in-app, product config) by class name.
 -keep class com.clevertap.android.sdk.** { *; }
 -dontwarn com.clevertap.android.sdk.**
+# Push templates (carousel, timer, rating…) are loaded by class name from the push payload.
+-keep class com.clevertap.android.pushtemplates.** { *; }
 # Optional integrations CleverTap references but this app doesn't ship.
 -dontwarn com.google.firebase.**
 -dontwarn com.huawei.**
