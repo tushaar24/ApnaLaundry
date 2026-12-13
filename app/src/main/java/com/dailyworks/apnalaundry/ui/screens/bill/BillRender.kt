@@ -444,6 +444,11 @@ object BillRender {
                 val sub = listOf(l.rate, l.sub).filter { it.isNotEmpty() }.joinToString(" · ")
                 if (sub.isNotEmpty()) lines(sub, 12f, 400, false, itemW, itemX, Paint.Align.LEFT, MUTED, 15f)
             }
+            // 4b. the owner's note on the order
+            if (r.note.isNotEmpty()) {
+                cy += 4
+                lines("Note: ${r.note}", 12.5f, 400, false, right - left, left, Paint.Align.LEFT, MUTED, 17f)
+            }
             cy += 12
             rule(cy)
 
@@ -546,6 +551,11 @@ object BillRender {
                 }
                 if (l.sub.isNotEmpty()) lines(l.sub, 12.5f, 400, false, itemW, left, Paint.Align.LEFT, HEADING, 16f)
                 cy += 10
+            }
+            if (r.note.isNotEmpty()) {
+                rule(cy, width = 0.8f, color = BORDER)
+                lines("Note: ${r.note}", 12.5f, 400, false, right - left, left, Paint.Align.LEFT, HEADING, 17f)
+                cy += 8
             }
             rule(cy, width = 1.2f, color = INK)
 

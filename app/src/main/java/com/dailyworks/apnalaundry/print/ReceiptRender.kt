@@ -262,6 +262,7 @@ object ReceiptRender {
                 val sub = listOf(l.rate, l.sub).filter { it.isNotBlank() }.joinToString(" · ")
                 if (sub.isNotBlank()) wrapped(sub, sp, maxW = right - itemX, x = itemX, gapAfter = 7 * s) else y += 6 * s
             }
+            if (r.note.isNotBlank()) wrapped("Note: ${r.note}", sp, gapAfter = 3 * s)
             rule(gap = 7 * s)
 
             // totals
@@ -337,6 +338,7 @@ object ReceiptRender {
                 val under = listOf(qtyRate, l.sub).filter { it.isNotBlank() }.joinToString(" · ")
                 if (under.isNotBlank()) wrapped(under, sp, gapAfter = 3 * s)
             }
+            if (r.note.isNotBlank()) { rule(gap = 4 * s, dashed = true); wrapped("Note: ${r.note}", sp, gapAfter = 3 * s) }
             rule(dashed = false)
             val tl = paint(20f); val tv = paint(20f, strong = true)
             if (r.pieces.isNotEmpty()) row("Total pieces", r.pieces, tl, tv, gapAfter = 5 * s)

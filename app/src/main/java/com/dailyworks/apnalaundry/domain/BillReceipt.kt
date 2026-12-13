@@ -46,6 +46,8 @@ data class BillReceipt(
     val khata: Khata? = null,
     // "12" — the clothes on the bill, drawn as "Total pieces" over the subtotal ("" = none counted).
     val pieces: String = "",
+    // The owner's note on the order ("Starch the shirts"), under the lines; "" = none.
+    val note: String = "",
 ) {
     /**
      * [name] / [qty] / [unit] / [totalExact]: the Invoice design's columns —
@@ -107,6 +109,9 @@ data class BillReceipt(
             val n = if (o.lines.isEmpty()) o.pieces else o.lines.sumOf { maxOf(0, it.qty) }
             return if (n > 0) n.toString() else ""
         }
+
+        /** The order's note on one line, for the bill ("" = none). */
+        fun noteOf(o: Order): String = o.note.replace(Regex("\\s+"), " ").trim()
 
         /** ₹ with paise: "₹840.00". */
         private fun exact(rupees: Int): String = Money.paise(rupees * 100L)
@@ -230,6 +235,7 @@ data class BillReceipt(
                 totalExact = exact(total),
                 khata = khata,
                 pieces = piecesOf(o),
+                note = if (sample) "" else noteOf(o),
             )
         }
     }

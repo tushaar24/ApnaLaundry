@@ -90,6 +90,7 @@ export interface BillReceipt {
   // In-app bills of a customer with old baaki or advance in the khata (else absent): drawn instead of payStatus.
   // Not on the public /b/ page — its server copy of the order has no khata.
   khata?: ReceiptKhata | null;
+  note?: string; // the owner's note on the order ("Starch the shirts"), under the lines ("" / absent = none)
   pieces?: string; // "12" — the clothes on the bill, drawn as "Total pieces" over the subtotal ("" / absent = none counted)
 }
 
@@ -97,7 +98,7 @@ export interface BillReceipt {
 export type BillOrder = Pick<
   Order,
   "id" | "status" | "createdOn" | "deliveryDate" | "doneDate" | "express" | "exAmt" | "fee" | "discount" | "lines"
-> & Partial<Pick<Order, "paid" | "pre" | "deliveryTime" | "serialNo" | "gstOn" | "gstPct" | "gstMode" | "pieces">>;
+> & Partial<Pick<Order, "paid" | "pre" | "deliveryTime" | "serialNo" | "gstOn" | "gstPct" | "gstMode" | "pieces" | "note">>;
 
 /** The shop fields a bill shows (older servers send only name + phone). */
 export type BillShop = { name: string; phone: string } & Partial<BillDetails>;
@@ -293,5 +294,6 @@ export function receiptFrom({ shop, customer: c, order: o }: BillData, opts: Rec
     totalExact: exact(total),
     khata,
     pieces: piecesOf(o),
+    note: opts.sample ? "" : (o.note ?? "").replace(/\s+/g, " ").trim(),
   };
 }
