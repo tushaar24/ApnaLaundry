@@ -222,7 +222,7 @@ function NewOrderScreen() {
       ? "You set this date."
       : basis
         ? `Set automatically: ${basis.name} is ready ${tatText(basis.readyInDays ?? 0)}.`
-        : "Optional — leave empty if you don't know yet.";
+        : "Optional. Set “Ready in” on a service in Rates and this date fills itself.";
 
   function save() {
     if (!ready || !cust) return;

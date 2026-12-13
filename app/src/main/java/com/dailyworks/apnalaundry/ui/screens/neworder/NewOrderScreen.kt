@@ -535,7 +535,7 @@ fun NewOrderScreen(
                         cleared -> tr("No delivery date. You can set it later from the ⋯ menu.")
                         manual -> tr("You set this date.")
                         basis != null -> autoDateHint(basis.name, basis.readyInDays ?: 0)
-                        else -> tr("Optional — leave empty if you don't know yet.")
+                        else -> tr("Optional. Set “Ready in” on a service in Rates and this date fills itself.")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(hint, style = fig(13, color = Tokens.Muted), modifier = Modifier.weight(1f))
