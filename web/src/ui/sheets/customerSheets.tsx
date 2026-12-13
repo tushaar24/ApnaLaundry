@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { rupees } from "@/core/money";
+import { normalizePhone } from "@/core/phone";
 import type { LaundryState, PayMethod } from "@/domain/models";
 import * as Sel from "@/domain/selectors";
 import * as Repo from "@/data/repository";
@@ -62,7 +63,7 @@ export function CustomerFormSheet({
         <Field
           label="Phone"
           value={phone}
-          onChange={(v) => setPhone(v.replace(/\D/g, "").slice(0, 10))}
+          onChange={(v) => setPhone(normalizePhone(v))}
           placeholder="10-digit number"
           prefix="+91"
           inputMode="tel"
