@@ -445,6 +445,9 @@ sets profile property **`Free_Orders_Variant`** = `free_3` | `free_5` at
 sign-up and on every app start; shops outside the test don't have it. Only
 1.0.10+ applies the number, so analyse shops first seen on 1.0.10+. The
 paywall is `Free Orders Over Shown {orders}` / `Paywall Shown {from: free_orders, order_count}`.
+From the 2026-12 owner fixes, the free-orders limit counts deleted orders too (deleting
+orders no longer frees slots), so `Free Orders Over Shown {orders}` includes deleted ones;
+`Paywall Shown {order_count}` still counts orders not deleted.
 Details and the analysis plan: `docs/deploy/2026-10-14-free-orders-ab.md`.
 
 Profile property `subscription_status` (+ `plan`) is kept current from the

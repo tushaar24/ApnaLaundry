@@ -820,6 +820,15 @@ class LaundryRepository(
     /** The owner's own shops (orders made as staff in someone else's shop don't count). */
     suspend fun liveOrderCountAllShops(): Int = shops.list().filter { it.staff == null }.sumOf { shops.db(it.id).orderDao().countLive() }
 
+    /**
+     * The free-orders limit (OrderLimitGate, the assistant's orderAllowed): orders made across the
+     * owner's own shops, DELETED ONES INCLUDED — deleting orders must not free free slots. (An order
+     * undone right after saving is a tombstone too, so it counts.) Only for the limit; every
+     * screen count stays [liveOrderCount] / [liveOrderCountAllShops].
+     */
+    suspend fun freeLimitOrderCountAllShops(): Int =
+        shops.list().filter { it.staff == null }.sumOf { shops.db(it.id).orderDao().countIncludingDeleted() }
+
     // ---------------- new / edit order ----------------
     data class SaveOrderResult(val orderId: Int, val goToBill: Boolean, val toast: String?, val undo: Snapshot?, val edited: Boolean)
 

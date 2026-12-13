@@ -57,6 +57,8 @@ interface OrderDao {
     @Query("SELECT * FROM orders WHERE deleted = 0") suspend fun observeOnce(): List<OrderEntity>
     @Query("SELECT * FROM orders") suspend fun getAll(): List<OrderEntity>
     @Query("SELECT COUNT(*) FROM orders WHERE deleted = 0") suspend fun countLive(): Int
+    /** Every order ever made here, deleted ones too (the free-orders limit only). */
+    @Query("SELECT COUNT(*) FROM orders") suspend fun countIncludingDeleted(): Int
     @Query("SELECT * FROM orders WHERE id = :id") suspend fun get(id: Int): OrderEntity?
     @Query("SELECT * FROM orders WHERE dirty = 1") suspend fun dirtyRows(): List<OrderEntity>
     @Upsert suspend fun upsert(order: OrderEntity)
