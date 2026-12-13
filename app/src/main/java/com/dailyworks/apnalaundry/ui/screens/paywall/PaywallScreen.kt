@@ -543,8 +543,8 @@ private fun ActiveView(ui: PaywallUiState, onClose: () -> Unit, onCancel: () -> 
     val sub = ui.status?.subscription
     val yearlyPlan = sub?.plan == "annual"
     val planName = if (yearlyPlan) tr("Yearly") else tr("Monthly")
-    // Cancelled, still inside the period it paid for: say until when; no Cancel.
-    val cancelled = sub?.status == "cancelled"
+    // Cancelled (or AutoPay paused), still inside the period it paid for: say until when; no Cancel.
+    val cancelled = sub?.stopped == true
     val until = if (cancelled) fmtChargeDate(accessUntilIso(sub)) else ""
     Column(Modifier.fillMaxSize()) {
         Box(

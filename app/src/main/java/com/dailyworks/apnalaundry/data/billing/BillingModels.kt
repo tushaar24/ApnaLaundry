@@ -26,7 +26,18 @@ data class BillingSubscriptionDto(
     val paidCount: Int = 0,
     val currentEnd: String? = null,
     val chargeAt: String? = null,
+    // The subscription's real status (servers from 25 Nov 2026), e.g. "paused" while [status]
+    // says "cancelled". Older servers leave it out → null, and only [status] counts.
+    val rawStatus: String? = null,
 ) {
+    /**
+     * Won't be charged again: cancelled, or a UPI AutoPay mandate the owner paused (Razorpay
+     * won't charge a paused mandate). Either way access runs to [accessUntil] — see
+     * [BillingStatus.inCancelGrace].
+     */
+    val stopped: Boolean
+        get() = status == "cancelled" || status == "paused" || rawStatus == "cancelled" || rawStatus == "paused"
+
     /** When the paid period (or a ₹2 trial's free days) ends — access runs until then. */
     val accessUntil: String?
         get() = if (trialAmount > 0 && paidCount == 0) chargeAt ?: currentEnd else currentEnd ?: chargeAt
@@ -82,11 +93,11 @@ data class BillingStatus(
     val subscription: BillingSubscriptionDto? = null,
 ) {
     /**
-     * Cancelled, but still inside the period it already paid for (the server
-     * says the paywall isn't due yet). Only a cancelled plan qualifies, so
-     * "billing unconfigured" never gets in this way.
+     * Cancelled (or its AutoPay paused), but still inside the period it already
+     * paid for (the server says the paywall isn't due yet). Only a stopped plan
+     * qualifies, so "billing unconfigured" never gets in this way.
      */
-    val inCancelGrace: Boolean get() = subscription?.status == "cancelled" && !paywallDue
+    val inCancelGrace: Boolean get() = subscription?.stopped == true && !paywallDue
 
     /** May use the app: an active plan, or a cancelled one still in its paid period. */
     val hasAccess: Boolean get() = hasActiveSubscription || inCancelGrace
