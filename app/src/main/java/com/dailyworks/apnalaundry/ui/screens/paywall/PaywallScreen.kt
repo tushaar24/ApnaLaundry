@@ -60,6 +60,7 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.i18n
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.ui.components.AppBottomSheet
+import com.dailyworks.apnalaundry.ui.components.NeedHelpLink
 import java.time.LocalDate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -234,14 +235,18 @@ fun PaywallScreen(
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 ) {
-                    // ✕ (hidden on the non-cancellable hard gate)
-                    if (!hardGate) {
-                        Box(
-                            Modifier.padding(top = 6.dp).offset(x = (-12).dp).size(44.dp).tap(onClick = closeOffer),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Filled.Close, tr("Close"), tint = Tokens.Ink, modifier = Modifier.size(24.dp)) }
-                    } else {
-                        Spacer(Modifier.height(20.dp))
+                    // ✕ (hidden on the non-cancellable hard gate) · Need help? (owners stuck here had no way to reach us)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (!hardGate) {
+                            Box(
+                                Modifier.padding(top = 6.dp).offset(x = (-12).dp).size(44.dp).tap(onClick = closeOffer),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.Close, tr("Close"), tint = Tokens.Ink, modifier = Modifier.size(24.dp)) }
+                        } else {
+                            Spacer(Modifier.height(44.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        NeedHelpLink(from = "paywall", color = Tokens.Blue, modifier = Modifier.padding(top = 6.dp).offset(x = 12.dp))
                     }
 
                     copy.tag?.let {

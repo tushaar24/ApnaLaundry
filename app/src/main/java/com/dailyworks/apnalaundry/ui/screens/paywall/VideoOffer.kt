@@ -49,6 +49,7 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.i18n
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.ui.components.AppBottomSheet
+import com.dailyworks.apnalaundry.ui.components.NeedHelpLink
 import com.dailyworks.apnalaundry.ui.components.bric
 import com.dailyworks.apnalaundry.ui.components.fig
 import com.dailyworks.apnalaundry.ui.components.tap
@@ -139,6 +140,8 @@ internal fun VideoOffer(
                 ) { Text("✕", style = fig(22, FontWeight.Normal, Pw.Text)) }
             }
             Spacer(Modifier.weight(1f))
+            // Owners stuck on the paywall (it may have no ✕) had no way to reach us.
+            NeedHelpLink(from = "paywall", color = Pw.Text)
             Text(
                 tr("FAQs"),
                 style = fig(14, FontWeight.Bold, Pw.Text),

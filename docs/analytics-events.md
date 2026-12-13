@@ -317,7 +317,7 @@ and the app) — split activation funnels (Order Saved, Order Delivered,
 | `Tour Skipped` | `step`, `part` | "Skip guide" — the guide ends (Settings can replay it) |
 | `Tour Completed` | — | Finish on the last card |
 | `Tour Sound Off` / `Tour Sound On` | `step` | the guide's sound button (remembered on the phone) |
-| `Support Contacted` | `method` (`call`\|`whatsapp`), `from` (`settings`\|`tour_end`) | Settings → Need help? Call us / WhatsApp us, or the guide's last card |
+| `Support Contacted` | `method` (`call`\|`whatsapp`), `from` (`settings`\|`tour_end`\|`paywall`\|`login`) | Settings → Need help? Call us / WhatsApp us, the guide's last card, or the "Need help?" link on the paywall (`paywall`, both designs, also the hard gate) and on the login OTP step (`login`) |
 
 ### Multi-shop (Android 1.0.11, paid)
 

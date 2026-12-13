@@ -777,7 +777,7 @@ object Analytics {
         track("Earnings Shops Changed", mapOf("selection" to selection, "shops" to shops))
 
     // ---- support ----
-    /** method: call | whatsapp; from: settings | tour_end. */
+    /** method: call | whatsapp; from: settings | tour_end | paywall | login (the "Need help?" link). */
     fun supportContacted(method: String, from: String) =
         track("Support Contacted", mapOf("method" to method, "from" to from))
 
