@@ -389,6 +389,7 @@ revenue events can't be spoofed or lost if the app closes.
 | ----- | ------ | ---------- | ---------- |
 | `Paywall Shown` | client | web: `default_plan`; Android: `from` (`free_orders`\|`plan_ended`\|`add_shop`\|`settings`\|`hard_trial`\|`first_order`), `default_plan`, `order_count` (orders not deleted), `amount` (default plan, paise), `trial` (₹2 trial offered), `video` (intro video on it) | paywall/trial screen shown with its plans (not the Settings status row) |
 | `Paywall Closed` | client | `from`, `how` (`close_button`\|`back`), `seconds_on_screen` | Android: left a shown paywall without paying (✕ or Back), once per paywall |
+| `Paywall One Time Tapped` | client | `from` (as `Paywall Shown`), `amount` (yearly price, paise) | Android: "Pay once — no AutoPay" under the paywall's Pay button — opens the website's one-time page (`mylaundry.work/autopay/<userId>`: a year at the yearly price, no mandate). Back in the app, billing is re-checked; paid there → the paywall lets the owner through |
 | `Paywall Check Failed` | client | `from` (`hard_trial`) | Android: the billing check before the hard-trial paywall failed after retries (offline) — the owner sees "Try again" |
 | `Paywall FAQ Opened` | client | — | Android: the paywall's FAQ opened |
 | `Paywall Video Started` | client | `muted` | Android: the paywall video started playing (first time) |

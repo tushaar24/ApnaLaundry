@@ -103,6 +103,7 @@ internal fun VideoOffer(
     onClose: () -> Unit,
     onPay: () -> Unit,
     onSelectPlan: (PaywallPlan) -> Unit,
+    onPayOnce: () -> Unit,
 ) {
     val activity = LocalContext.current as Activity
     var faq by remember { mutableStateOf(false) }
@@ -296,6 +297,8 @@ internal fun VideoOffer(
                     textAlign = TextAlign.Center,
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            PayOnceLink(Pw.Accent, onPayOnce)
         }
     }
 

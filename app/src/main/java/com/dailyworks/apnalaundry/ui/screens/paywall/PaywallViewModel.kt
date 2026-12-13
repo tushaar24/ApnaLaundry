@@ -1,6 +1,8 @@
 package com.dailyworks.apnalaundry.ui.screens.paywall
 
 import android.app.Activity
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailyworks.apnalaundry.analytics.Analytics
@@ -181,6 +183,39 @@ class PaywallViewModel(
     }
 
     fun selectPlan(plan: PaywallPlan) { _ui.value = _ui.value.copy(plan = plan, planPicked = true) }
+
+    // The one-time page was opened: re-check billing when the app comes back.
+    private var payOnceOpened = false
+
+    /**
+     * "Pay once — no AutoPay": opens the website's one-time page for this owner (a year at the
+     * yearly price, no mandate). [from]: why the paywall opened ("Paywall One Time Tapped").
+     */
+    fun openPayOnce(context: Context, from: String) {
+        Analytics.paywallOneTimeTapped(from, _ui.value.annualAmount)
+        viewModelScope.launch {
+            val id = runCatching { prefs.userId.first() }.getOrNull()?.takeIf { it.isNotBlank() } ?: return@launch
+            payOnceOpened = true
+            openInBrowser(context, PAY_ONCE_URL + Uri.encode(id))
+        }
+    }
+
+    /**
+     * Back in the app after the one-time page: fetch billing again (status() also saves it,
+     * as OrderLimitGate's billing.refreshSaved() does). Paid → [PaywallStage.DONE], so the gate
+     * lets the owner through; not yet → the plans stay, and the next return checks again.
+     */
+    fun recheckAfterPayOnce() {
+        if (!payOnceOpened) return
+        viewModelScope.launch {
+            val status = repo.statusWithRetry(retries = 1) ?: return@launch
+            _ui.value = withServerDefault(_ui.value.copy(status = status, loaded = true, failed = false))
+            if (status.hasAccess) {
+                payOnceOpened = false
+                _ui.value = _ui.value.copy(stage = PaywallStage.DONE, busy = false, retrySheet = false)
+            }
+        }
+    }
 
     /** Create the subscription and open Razorpay Checkout for the mandate. */
     fun pay(activity: Activity) {

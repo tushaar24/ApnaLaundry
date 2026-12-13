@@ -892,6 +892,13 @@ object Analytics {
     fun paywallClosed(from: String, how: String, seconds: Long) =
         track("Paywall Closed", mapOf("from" to from, "how" to how, "seconds_on_screen" to seconds))
 
+    /**
+     * "Pay once — no AutoPay" on the paywall: opens the website's one-time page (a year at the
+     * yearly price, no UPI AutoPay mandate). from: as Paywall Shown; amount: the yearly price (paise).
+     */
+    fun paywallOneTimeTapped(from: String, amount: Int) =
+        track("Paywall One Time Tapped", mapOf("from" to from, "amount" to amount))
+
     /** The billing check before a paywall failed even after retries (offline); the owner sees "Try again". */
     fun paywallCheckFailed(from: String) = track("Paywall Check Failed", mapOf("from" to from))
 

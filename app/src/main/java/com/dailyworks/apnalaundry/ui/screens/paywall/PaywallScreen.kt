@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.dailyworks.apnalaundry.data.LaundryRepository
 import com.dailyworks.apnalaundry.ui.components.PrimaryButton
 import com.dailyworks.apnalaundry.ui.components.bric
@@ -193,6 +194,8 @@ fun PaywallScreen(
 
     // The server-set paywall (or the legacy Monthly-only offer) is the dark video design (VideoOffer), navy behind the status bar too.
     val videoOffer = offer && ui.videoDesign
+    // Back from the website's one-time page ("Pay once — no AutoPay"): paid there? Let them through.
+    LifecycleResumeEffect(Unit) { vm.recheckAfterPayOnce(); onPauseOrDispose { } }
     Box(
         Modifier.fillMaxSize()
             .then(if (videoOffer) Modifier.background(Pw.Bg) else Modifier.background(Tokens.Bg))
@@ -222,6 +225,7 @@ fun PaywallScreen(
                 onClose = closeOffer,
                 onPay = { vm.pay(activity) },
                 onSelectPlan = vm::selectPlan,
+                onPayOnce = { vm.openPayOnce(activity, from) },
             )
 
             else -> Column(Modifier.fillMaxSize()) {
@@ -332,6 +336,7 @@ fun PaywallScreen(
                         style = fig(12, FontWeight.Normal, Tokens.Muted),
                         textAlign = TextAlign.Center,
                     )
+                    PayOnceLink(Tokens.Blue) { vm.openPayOnce(activity, from) }
                 }
             }
         }
