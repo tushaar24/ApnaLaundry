@@ -60,6 +60,7 @@ import com.dailyworks.apnalaundry.ui.components.OutlineButton
 import com.dailyworks.apnalaundry.ui.components.PrimaryButton
 import com.dailyworks.apnalaundry.ui.components.callSupport
 import com.dailyworks.apnalaundry.ui.components.whatsAppSupport
+import com.dailyworks.apnalaundry.ui.screens.paywall.openInBrowser
 
 private val WhatsAppGreen = Color(0xFF25D366)
 
@@ -283,6 +284,7 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
                     }
                 }
             }
+            WebAppCard()
             // The guide is an A/B test: only its group gets the replay.
             val guideOn by shopVm.guideOn.collectAsStateWithLifecycle()
             if (guideOn && acc.isOwner) AppCard {
@@ -331,5 +333,27 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
         }
 
         BottomNav(current = NavTab.SETTINGS, onSelect = navigator::selectTab)
+    }
+}
+
+/** The web app: the same shop on a laptop (owners asked; the app never said it exists). */
+private const val WEB_APP_URL = "https://mylaundry.work"
+
+/** Settings → Help: "Use MyLaundry on a computer", opens the website. */
+@Composable
+private fun WebAppCard() {
+    val context = LocalContext.current
+    AppCard {
+        Row(
+            Modifier.fillMaxWidth().tap { openInBrowser(context, WEB_APP_URL) }.padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Use MyLaundry on a computer"), style = fig(16, FontWeight.Bold))
+                Text(tr("Open mylaundry.work and log in with your phone number"), style = fig(13, color = Tokens.Muted))
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Tokens.Muted, modifier = Modifier.size(20.dp))
+        }
     }
 }
