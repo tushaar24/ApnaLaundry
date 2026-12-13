@@ -44,6 +44,8 @@ data class BillReceipt(
     val totalExact: String = "",
     // Real bills of a customer with old baaki or advance in the khata (else null): drawn instead of [payStatus].
     val khata: Khata? = null,
+    // "12" — the clothes on the bill, drawn as "Total pieces" over the subtotal ("" = none counted).
+    val pieces: String = "",
 ) {
     /**
      * [name] / [qty] / [unit] / [totalExact]: the Invoice design's columns —
@@ -94,6 +96,16 @@ data class BillReceipt(
             l.isQuick || l.price <= 0 -> ""
             l.kg > 0 -> "${Money.rupees(l.price)}/kg"
             else -> "${Money.rupees(l.price)} each"
+        }
+
+        /**
+         * How many clothes the bill is for: every line's count (a by-weight bag's
+         * listed clothes, a lump bill's pieces); a bill without lines, its piece
+         * count. "" when nothing is counted. Port twin: web piecesOf.
+         */
+        fun piecesOf(o: Order): String {
+            val n = if (o.lines.isEmpty()) o.pieces else o.lines.sumOf { maxOf(0, it.qty) }
+            return if (n > 0) n.toString() else ""
         }
 
         /** ₹ with paise: "₹840.00". */
@@ -217,6 +229,7 @@ data class BillReceipt(
                 subtotalExact = exact(LaundryMath.clothesOf(o)),
                 totalExact = exact(total),
                 khata = khata,
+                pieces = piecesOf(o),
             )
         }
     }

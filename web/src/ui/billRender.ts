@@ -290,6 +290,7 @@ function layout(ctx: CanvasRenderingContext2D, r: BillReceipt, draw: boolean, mi
       font(strong ? 17 : 14.5, 700, BODY);
       text(value, right, p.y, "right", color);
     };
+    if (r.pieces) invRow("Total pieces", r.pieces);
     invRow("Subtotal", r.subtotalExact || r.subtotal);
     for (const e of r.extras) invRow(e.label, e.exact || e.value, false, e.discount ? C.green : C.ink);
     p.y += 12;
@@ -405,6 +406,7 @@ function layout(ctx: CanvasRenderingContext2D, r: BillReceipt, draw: boolean, mi
     font(13.5, 600);
     text(value, right, p.y, "right", color);
   };
+  if (r.pieces) row("Total pieces", r.pieces);
   row("Subtotal", r.subtotal);
   for (const e of r.extras) row(e.label, e.value, e.discount ? C.green : C.ink);
   p.y += 12;

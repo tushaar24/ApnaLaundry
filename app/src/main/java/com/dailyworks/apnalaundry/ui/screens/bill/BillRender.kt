@@ -447,7 +447,8 @@ object BillRender {
             cy += 12
             rule(cy)
 
-            // 5. totals
+            // 5. totals — how many clothes first, then the money
+            if (r.pieces.isNotEmpty()) totalRow("Total pieces", r.pieces)
             totalRow("Subtotal", r.subtotal)
             r.extras.forEach { totalRow(it.label, it.value, if (it.discount) GREEN else INK) }
             cy += 12
@@ -556,6 +557,7 @@ object BillRender {
                 font(if (strong) 17f else 14.5f, 700)
                 text(value, right, cy, Paint.Align.RIGHT, color)
             }
+            if (r.pieces.isNotEmpty()) row("Total pieces", r.pieces)
             row("Subtotal", r.subtotalExact.ifEmpty { r.subtotal })
             r.extras.forEach { row(it.label, it.exact, color = if (it.discount) GREEN else INK) }
             cy += 12

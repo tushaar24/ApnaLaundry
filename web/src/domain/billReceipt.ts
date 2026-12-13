@@ -90,13 +90,14 @@ export interface BillReceipt {
   // In-app bills of a customer with old baaki or advance in the khata (else absent): drawn instead of payStatus.
   // Not on the public /b/ page — its server copy of the order has no khata.
   khata?: ReceiptKhata | null;
+  pieces?: string; // "12" — the clothes on the bill, drawn as "Total pieces" over the subtotal ("" / absent = none counted)
 }
 
 /** The order fields a bill shows — also what the public bill endpoint returns. */
 export type BillOrder = Pick<
   Order,
   "id" | "status" | "createdOn" | "deliveryDate" | "doneDate" | "express" | "exAmt" | "fee" | "discount" | "lines"
-> & Partial<Pick<Order, "paid" | "pre" | "deliveryTime" | "serialNo" | "gstOn" | "gstPct" | "gstMode">>;
+> & Partial<Pick<Order, "paid" | "pre" | "deliveryTime" | "serialNo" | "gstOn" | "gstPct" | "gstMode" | "pieces">>;
 
 /** The shop fields a bill shows (older servers send only name + phone). */
 export type BillShop = { name: string; phone: string } & Partial<BillDetails>;
@@ -143,6 +144,16 @@ export interface ReceiptOptions {
 function rateOf(l: OrderLine): string {
   if (l.isQuick || l.price <= 0) return "";
   return l.kg > 0 ? `${rupees(l.price)}/kg` : `${rupees(l.price)} each`;
+}
+
+/**
+ * How many clothes the bill is for: every line's count (a by-weight bag's listed
+ * clothes, a lump bill's pieces); a bill without lines, its piece count. "" when
+ * nothing is counted. Port twin: BillReceipt.piecesOf.
+ */
+export function piecesOf(o: BillOrder): string {
+  const n = o.lines.length === 0 ? (o.pieces ?? 0) : o.lines.reduce((sum, l) => sum + Math.max(0, l.qty || 0), 0);
+  return n > 0 ? String(n) : "";
 }
 
 /** ₹ with paise: "₹840.00". */
@@ -281,5 +292,6 @@ export function receiptFrom({ shop, customer: c, order: o }: BillData, opts: Rec
     subtotalExact: exact(clothesOf(o)),
     totalExact: exact(total),
     khata,
+    pieces: piecesOf(o),
   };
 }

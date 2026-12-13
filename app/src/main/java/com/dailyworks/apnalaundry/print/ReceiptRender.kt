@@ -266,6 +266,7 @@ object ReceiptRender {
 
             // totals
             val tl = paint(21f); val tv = paint(21f, medium = true)
+            if (r.pieces.isNotEmpty()) row("Total pieces", r.pieces, tl, tv, gapAfter = 5 * s)
             row("Subtotal", r.subtotal, tl, tv, gapAfter = 5 * s)
             r.extras.forEach { row(it.label, it.value, tl, tv, gapAfter = 5 * s) }
             y += 4 * s
@@ -338,6 +339,7 @@ object ReceiptRender {
             }
             rule(dashed = false)
             val tl = paint(20f); val tv = paint(20f, strong = true)
+            if (r.pieces.isNotEmpty()) row("Total pieces", r.pieces, tl, tv, gapAfter = 5 * s)
             row("Subtotal", r.subtotalExact.ifEmpty { r.subtotal }, tl, tv, gapAfter = 5 * s)
             r.extras.forEach { row(it.label, it.exact, tl, tv, gapAfter = 5 * s) }
             rule(gap = 5 * s, dashed = false)
