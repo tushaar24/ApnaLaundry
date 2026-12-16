@@ -153,6 +153,8 @@ function rateOf(l: OrderLine): string {
  * nothing is counted. Port twin: BillReceipt.piecesOf.
  */
 export function piecesOf(o: BillOrder): string {
+  // A by-weight bag whose clothes weren't counted (qty 0) makes any total wrong: show none.
+  if (o.lines.some((l) => (l.kg ?? 0) > 0 && (l.qty ?? 0) <= 0)) return "";
   const n = o.lines.length === 0 ? (o.pieces ?? 0) : o.lines.reduce((sum, l) => sum + Math.max(0, l.qty || 0), 0);
   return n > 0 ? String(n) : "";
 }

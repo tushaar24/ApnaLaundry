@@ -491,7 +491,7 @@ class ShopViewModel(
         discPct: Int = 0,
         gstOn: Boolean = false, gstPct: Double = 0.0, gstMode: String = "excl",
         note: String = "",
-        khataOnBill: Boolean = true,
+        khataOnBill: Boolean? = null, // null = keep the order's (edit) / on (new)
         onDone: (LaundryRepository.SaveOrderResult) -> Unit,
     ) = viewModelScope.launch {
         invalidateUndo()

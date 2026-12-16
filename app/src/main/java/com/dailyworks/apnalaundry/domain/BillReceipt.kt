@@ -121,6 +121,9 @@ data class BillReceipt(
          * count. "" when nothing is counted. Port twin: web piecesOf.
          */
         fun piecesOf(o: Order): String {
+            // A by-weight bag whose clothes weren't counted (qty 0) makes any total wrong: show none
+            // rather than a partial count the customer could dispute (code review, 16 Dec).
+            if (o.lines.any { it.kg > 0 && it.qty <= 0 }) return ""
             val n = if (o.lines.isEmpty()) o.pieces else o.lines.sumOf { maxOf(0, it.qty) }
             return if (n > 0) n.toString() else ""
         }

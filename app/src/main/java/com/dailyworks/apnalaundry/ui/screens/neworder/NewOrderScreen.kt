@@ -1127,6 +1127,9 @@ private fun KhataOnBillCard(
     state: com.dailyworks.apnalaundry.domain.LaundryState, custId: String?, editId: Int?,
     on: Boolean, onChange: (Boolean) -> Unit,
 ) {
+    // A new order starts every customer with the switch on: a choice made for one customer must
+    // not ride along, hidden, to the next one picked (code review, 16 Dec).
+    LaunchedEffect(custId) { if (editId == null && !on) onChange(true) }
     if (custId == null) return
     val order = editId?.let { id -> state.orders.firstOrNull { it.id == id } }
     val previous = com.dailyworks.apnalaundry.domain.BillReceipt.previousKhata(state, custId, order)

@@ -841,7 +841,7 @@ class LaundryRepository(
         discPct: Int = 0, // 0 = discount is a fixed ₹ amount
         gstOn: Boolean = false, gstPct: Double = 0.0, gstMode: String = Gst.EXCL,
         note: String = "",
-        khataOnBill: Boolean = true, // old baaki / advance on this order's bill (1.0.24)
+        khataOnBill: Boolean? = null, // old baaki / advance on this order's bill (1.0.24); null = keep (edit) / on (new)
     ): SaveOrderResult {
         val undo = snapshot()
         val st = current()
@@ -867,7 +867,8 @@ class LaundryRepository(
                 gstOn = gstOn && gstPct > 0, gstPct = gstPct, gstMode = gstMode, note = note.trim().take(500),
                 // Pickup moved to a day before the order was made → the bill is dated that day.
                 billDate = BillDate.forEdit(o.billDate, o.createdOn, o.pickupDate, fields.pickupDate),
-                khataOnBill = khataOnBill,
+                // The assistant's edits don't send it: keep the owner's choice.
+                khataOnBill = khataOnBill ?: o.khataOnBill,
             )
             updated = LaundryMath.withPctExtras(updated, st.shop.expressPct)
             if (updated.status == OrderStatus.CREATED && newLines.isNotEmpty() && pickup == Route.SHOP) {
@@ -912,7 +913,7 @@ class LaundryRepository(
                 createdOn = AppDate.TODAY, billSent = false,
                 // An order entered after the fact (pickup on an earlier day) is billed on its pickup day.
                 billDate = BillDate.of(fields.pickupDate, AppDate.TODAY),
-                khataOnBill = khataOnBill,
+                khataOnBill = khataOnBill ?: true,
                 pieces = 0, lines = fields.lines,
                 serialNo = serialNo.trim(), exPct = if (fields.express) exPct else 0, discPct = discPct,
                 gstOn = gstOn && gstPct > 0, gstPct = gstPct, gstMode = gstMode, note = note.trim().take(500),

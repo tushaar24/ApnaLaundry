@@ -284,9 +284,14 @@ private fun billText(state: LaundryState, o: Order, link: String?): String {
  * "Send to" list, where an unsaved customer can't be found — staff had to save every customer's
  * number first (Tumbler Dry, SM Dry Cleaners; Vishal's report 14 Dec 2026).
  */
-private suspend fun modeFor(context: Context, phoneDigits: String, contactsAllowed: Boolean): BillSendMode = when {
+private suspend fun modeFor(
+    context: Context, phoneDigits: String, contactsAllowed: Boolean,
+    // When the number can't be looked up: TEXT for a bill (its message carries the bill page link);
+    // a combined bill has no page, so it keeps its picture (code review, 16 Dec).
+    unknown: BillSendMode = BillSendMode.TEXT,
+): BillSendMode = when {
     phoneDigits.length != 10 -> BillSendMode.IMAGE // no usable number: the picture + WhatsApp's picker, as always
-    !contactsAllowed -> BillSendMode.TEXT // can't tell if it's saved: the route that always opens the chat
+    !contactsAllowed -> unknown // can't tell if it's saved
     PhoneContacts.isSaved(context, phoneDigits) -> BillSendMode.IMAGE
     else -> BillSendMode.TEXT
 }
@@ -323,7 +328,7 @@ suspend fun shareBillPdf(context: Context, state: LaundryState, o: Order) {
  */
 suspend fun sendCombinedBillOnWhatsApp(context: Context, state: LaundryState, custId: String, r: CombinedReceipt, contactsAllowed: Boolean = false): BillSendMode {
     val digits = phoneDigits(state, custId)
-    val mode = modeFor(context, digits, contactsAllowed)
+    val mode = modeFor(context, digits, contactsAllowed, unknown = BillSendMode.IMAGE)
     if (mode == BillSendMode.TEXT) {
         // No picture: the message plus one line per order (the combined bill has no web page).
         val text = buildString {

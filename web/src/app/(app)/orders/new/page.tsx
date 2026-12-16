@@ -86,6 +86,8 @@ function NewOrderScreen() {
   const [serialText, setSerialText] = useState(""); // "" = the order id
   const [note, setNote] = useState(""); // owner's note on the order
   const [khataOnBill, setKhataOnBill] = useState(true); // old baaki / advance on this bill (1.0.24)
+  // A new order starts every customer with the switch on (a choice for one customer must not ride along to the next).
+  useEffect(() => { if (editId == null) setKhataOnBill(true); }, [custId, editId]);
   const [serialTouched, setSerialTouched] = useState(false);
   const [quickAmt, setQuickAmt] = useState("");
   const [quickPcs, setQuickPcs] = useState("");

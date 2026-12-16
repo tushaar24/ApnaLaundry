@@ -32,4 +32,12 @@ class PhoneInputTest {
     @Test fun extraDigitWithoutPrefix() = assertEquals("9876543210", PhoneInput.normalize("98765432109"))
 
     @Test fun empty() = assertEquals("", PhoneInput.normalize(""))
+
+    // A real number starting with 91 (Jio/Airtel 91xx series) with a digit typed into the middle:
+    // was cut to 9 digits ("234567801") by the first version; keeps its first 10 now (code review, 16 Dec).
+    @Test fun realNumberStartingWith91PlusExtraDigit() = assertEquals("9123456780", PhoneInput.normalize("91234567801"))
+
+    @Test fun realNumberStartingWith91() = assertEquals("9123456780", PhoneInput.normalize("9123456780"))
+
+    @Test fun countryCodeOnANumberStartingWith91() = assertEquals("9123456780", PhoneInput.normalize("+91 91234 56780"))
 }

@@ -702,7 +702,7 @@ export function saveOrder(a: SaveOrderArgs): SaveOrderResult {
       lines: newLines, serialNo: fields.serialNo, note: fields.note,
       // Pickup moved to a day before the order was made → the bill is dated that day.
       billDate: billDateForEdit(o.billDate ?? "", o.createdOn, o.pickupDate, fields.pickupDate),
-      khataOnBill: a.khataOnBill !== false,
+      khataOnBill: a.khataOnBill ?? o.khataOnBill ?? true, // not sent = keep the owner's choice
     };
     updated = withPctExtras(updated, st.shop.expressPct);
     if (updated.status === "CREATED" && newLines.length > 0 && a.pickup === "SHOP") {
@@ -749,7 +749,7 @@ export function saveOrder(a: SaveOrderArgs): SaveOrderResult {
     pre: 0, paid: 0, doneAt: "", doneDate: "", createdOn: AppDate.today(),
     billSent: false, pieces: 0, lines: fields.lines, serialNo: fields.serialNo, note: fields.note,
     // An order entered after the fact (pickup on an earlier day) is billed on its pickup day.
-    billDate: billDateOf(fields.pickupDate, AppDate.today()), khataOnBill: a.khataOnBill !== false,
+    billDate: billDateOf(fields.pickupDate, AppDate.today()), khataOnBill: a.khataOnBill ?? true,
   };
   setRows((r) => ({
     ...r,
