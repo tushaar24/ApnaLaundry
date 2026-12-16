@@ -35,8 +35,8 @@ import org.koin.core.context.GlobalContext
  *    picker, which can't even show an unsaved number). So (owner, 4 Nov 2026)
  *    the number is looked up in the phone's contacts first: saved → picture;
  *    not saved → a wa.me chat link with the message + bill page link, which
- *    opens any number's chat. Without the Contacts permission the picture
- *    route is used as before.
+ *    opens any number's chat. Without the Contacts permission (can't tell)
+ *    the wa.me route is used too (1.0.24; it was the picture before).
  *  - Download: the system share sheet with the PDF (save to Files, or send).
  */
 
@@ -276,10 +276,17 @@ private fun billText(state: LaundryState, o: Order, link: String?): String {
     }
 }
 
-/** Picture when WhatsApp will open the chat for it (saved contact), else text. */
+/**
+ * Picture only when WhatsApp is known to open the chat for it (the number is saved in this
+ * phone's contacts), else the message + bill link through wa.me, which opens ANY number's chat.
+ * Until 1.0.24 a number that couldn't be looked up (no Contacts permission: half the shops are
+ * never asked, staff phones rarely allow it) went as a picture, and WhatsApp then showed its
+ * "Send to" list, where an unsaved customer can't be found — staff had to save every customer's
+ * number first (Tumbler Dry, SM Dry Cleaners; Vishal's report 14 Dec 2026).
+ */
 private suspend fun modeFor(context: Context, phoneDigits: String, contactsAllowed: Boolean): BillSendMode = when {
     phoneDigits.length != 10 -> BillSendMode.IMAGE // no usable number: the picture + WhatsApp's picker, as always
-    !contactsAllowed -> BillSendMode.IMAGE // can't look it up: the old behaviour
+    !contactsAllowed -> BillSendMode.TEXT // can't tell if it's saved: the route that always opens the chat
     PhoneContacts.isSaved(context, phoneDigits) -> BillSendMode.IMAGE
     else -> BillSendMode.TEXT
 }
