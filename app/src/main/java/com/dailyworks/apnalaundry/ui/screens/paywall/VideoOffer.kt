@@ -221,10 +221,10 @@ internal fun VideoOffer(
                     val onClick = if (plans.size > 1) ({ onSelectPlan(p) }) else null
                     if (p == PaywallPlan.ANNUAL) {
                         // ₹4,999 a year ≈ ₹417 a month — the per-month figure makes the yearly price easy to judge.
-                        val perMonth = rupees((ui.annualAmount / 1200.0).roundToInt() * 100)
+                        val perMonth = rupees(yearlyPerMonthPaise(ui.annualAmount))
                         val save = ui.monthlyAmount * 12 - ui.annualAmount
                         PlanCard(
-                            title = tr("Yearly"), sub = tr("Pay once a year · just {amount} a month", "amount" to perMonth),
+                            title = tr("Yearly"), sub = tr("Paid once a year · works out to {amount} a month", "amount" to perMonth),
                             price = rupees(ui.annualAmount), slash = tr("/year"), was = null,
                             // Next to Monthly, say what Yearly saves (only when it does).
                             badge = if (PaywallPlan.MONTHLY in plans && save > 0) tr("SAVE {amount}", "amount" to rupees(save)) else null,

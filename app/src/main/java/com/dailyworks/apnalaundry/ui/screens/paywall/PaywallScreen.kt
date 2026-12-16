@@ -81,6 +81,9 @@ private const val WAS_MONTHLY = 799
 private const val WAS_ANNUAL = 8999
 
 
+/** The yearly price per month, in whole rupees (as paise): ₹2,299 → ₹192, ₹4,999 → ₹417. Port twin: web paywall.tsx. */
+internal fun yearlyPerMonthPaise(annualPaise: Int): Int = Math.round(annualPaise / 1200.0).toInt() * 100
+
 /** "₹4,999" from paise. */
 internal fun rupees(paise: Int): String {
     val whole = paise / 100
@@ -182,7 +185,10 @@ fun PaywallScreen(
         onClose()
     }
 
-    val perMonth = ui.annualAmount / 12
+    // Rounded to whole rupees like the video design and the website (this one cut the paise off:
+    // ₹2,299 a year showed "₹191 a month" here and ₹192 there). AAA Kanoujiya read it as a third
+    // monthly price (Vishal's report, 14 Dec 2026), so the line now says it is the yearly plan's.
+    val perMonth = yearlyPerMonthPaise(ui.annualAmount)
     val saveVsMonthly = ui.monthlyAmount * 12 - ui.annualAmount
     val offer = ui.stage != PaywallStage.DONE && ui.stage != PaywallStage.WAITING && !ui.hasActive
 
@@ -280,7 +286,7 @@ fun PaywallScreen(
                         selected = annual,
                         onSelect = { vm.selectPlan(PaywallPlan.ANNUAL) },
                         name = tr("Yearly"),
-                        note = tr("Only {amount} a month", "amount" to rupees(perMonth)),
+                        note = tr("Paid once a year · works out to {amount} a month", "amount" to rupees(perMonth)),
                         price = rupees(ui.annualAmount),
                         per = tr("/year"),
                         was = rupees(WAS_ANNUAL * 100),

@@ -253,7 +253,7 @@ export function PaywallScreen({ onDone }: {
               selected={plan === "annual"}
               onSelect={() => setPlan("annual")}
               name="Yearly"
-              note={`Only ${rupees(perMonth)} a month`}
+              note={`Paid once a year · works out to ${rupees(perMonth)} a month`}
               price={rupees(annualR)}
               per="/year"
               was={rupees(WAS_ANNUAL)}
