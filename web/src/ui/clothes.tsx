@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
+import { filterItems, ITEM_SEARCH_FROM } from "@/domain/itemSearch";
 import { rupees } from "@/core/money";
 import type { OrderLine, Service } from "@/domain/models";
 import { trimKg } from "@/domain/selectors";
@@ -180,10 +181,13 @@ export function ClothesEditor({
 
       {cur ? (
         cur.mode === "PIECE" ? (
-          <div>
-            {cur.items
-              .filter((it) => (it.price ?? 0) > 0)
-              .map((item) => {
+          <PieceList
+            key={cur.id}
+            cur={cur}
+            api={api}
+            footer={onAddItem ? <AddItemRow svc={cur} onAdd={(name, price) => onAddItem(cur, name, price)} /> : null}
+          >
+            {(shown) => shown.map((item) => {
                 const base = item.price ?? 0;
                 const c = api.qtyOf(cur.id, item.name);
                 const priceText = api.priceText(cur.id, item.name) ?? String(base);
@@ -215,12 +219,48 @@ export function ClothesEditor({
                   </div>
                 );
               })}
-            {onAddItem ? <AddItemRow svc={cur} onAdd={(name, price) => onAddItem(cur, name, price)} /> : null}
-          </div>
+          </PieceList>
         ) : (
           <WeightEditor cur={cur} api={api} />
         )
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * A per-piece service's priced clothes, with a search box once the list is long (Vishal's report,
+ * 14 Dec 2026). Clothes already on this order stay listed while searching. Keyed by service, so the
+ * search clears when another service is picked.
+ */
+function PieceList({ cur, api, footer, children }: {
+  cur: Service;
+  api: ClothesApi;
+  footer: ReactNode;
+  children: (shown: Service["items"]) => ReactNode;
+}) {
+  const [q, setQ] = useState("");
+  const priced = cur.items.filter((it) => (it.price ?? 0) > 0);
+  const shown = filterItems(priced, q, (it) => it.name, (it) => api.qtyOf(cur.id, it.name) > 0);
+  return (
+    <div>
+      {priced.length > ITEM_SEARCH_FROM ? (
+        <div className="mb-1.5 flex flex-col gap-1">
+          <FieldBox
+            value={q}
+            onChange={(v) => setQ(v.slice(0, 40))}
+            placeholder={`Search clothes in ${cur.name}`}
+            h={48}
+            textClass="text-[16px] font-semibold"
+            inputProps={{ "aria-label": `Search clothes in ${cur.name}`, type: "search" }}
+          />
+          {shown.length === 0 ? (
+            <div className="py-2.5 text-[14px] text-muted">No cloth named “{q.trim()}” in {cur.name}</div>
+          ) : null}
+        </div>
+      ) : null}
+      {children(shown)}
+      {footer}
     </div>
   );
 }
