@@ -227,7 +227,7 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
                     Analytics.customerPhoneTrimmed(digits.length, when { digits.startsWith("91") -> "91"; digits.startsWith("0") -> "0"; else -> "other" })
                 }
                 // "+91 98765 43210" / "098765 43210" keep the 10-digit number, not its first 10 digits.
-                phone = PhoneInput.normalize(it)
+                phone = PhoneInput.normalize(it, phone)
             }, placeholder = tr("10-digit number"), prefix = "+91", kb = KeyboardType.Phone)
             if (dup != null && editing) {
                 // Editing: the new number is another customer's. Say whose, and Save stays greyed —

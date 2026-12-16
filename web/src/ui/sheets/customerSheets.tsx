@@ -79,7 +79,7 @@ export function CustomerFormSheet({
         <Field
           label="Phone"
           value={phone}
-          onChange={touch((v: string) => setPhone(normalizePhone(v)))}
+          onChange={touch((v: string) => setPhone((prev) => normalizePhone(v, prev)))}
           placeholder="10-digit number"
           prefix="+91"
           inputMode="tel"

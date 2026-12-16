@@ -9,10 +9,14 @@ object PhoneInput {
      * extra digit typed into it is not cut to 9 digits.
      * Example: "+91 98765 43210" → "9876543210" (not "9198765432").
      */
-    fun normalize(raw: String): String {
+    fun normalize(raw: String, previous: String = ""): String {
         val d = raw.filter { it in '0'..'9' }
         val prefix = PREFIXES.firstOrNull { d.length == it.length + 10 && d.startsWith(it) }
-        return (if (prefix != null) d.substring(prefix.length) else d).take(10)
+        if (prefix != null) return d.substring(prefix.length)
+        // An 11th digit typed into a full number (anywhere in it) is ignored, like a max length:
+        // "9123456780" + a "5" typed in the middle stays "9123456780", not "9123455678".
+        if (d.length > 10 && previous.length == 10) return previous
+        return d.take(10)
     }
 
     private val PREFIXES = listOf("0091", "091", "91", "0")

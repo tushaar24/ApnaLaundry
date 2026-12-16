@@ -40,4 +40,13 @@ class PhoneInputTest {
     @Test fun realNumberStartingWith91() = assertEquals("9123456780", PhoneInput.normalize("9123456780"))
 
     @Test fun countryCodeOnANumberStartingWith91() = assertEquals("9123456780", PhoneInput.normalize("+91 91234 56780"))
+
+    // On-device test 17 Dec: a digit typed into the middle of a full number was inserted and the
+    // last digit dropped ("9123455678"). The full number now stays as it was.
+    @Test fun extraDigitTypedIntoFullNumberIsIgnored() =
+        assertEquals("9123456780", PhoneInput.normalize("91234556780", previous = "9123456780"))
+
+    // Pasting "+91 …" over a full number still replaces it.
+    @Test fun pasteWithPrefixOverFullNumber() =
+        assertEquals("9876543210", PhoneInput.normalize("+91 98765 43210", previous = "9123456780"))
 }

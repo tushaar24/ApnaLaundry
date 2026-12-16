@@ -5,8 +5,11 @@
  * "+91 98765 43210" → "9876543210" (not "9198765432").
  */
 const PREFIXES = ["0091", "091", "91", "0"];
-export function normalizePhone(raw: string): string {
+export function normalizePhone(raw: string, previous = ""): string {
   const d = raw.replace(/\D/g, "");
   const p = PREFIXES.find((x) => d.length === x.length + 10 && d.startsWith(x));
-  return (p ? d.slice(p.length) : d).slice(0, 10);
+  if (p) return d.slice(p.length);
+  // An 11th digit typed into a full number is ignored (like a max length), not inserted.
+  if (d.length > 10 && previous.length === 10) return previous;
+  return d.slice(0, 10);
 }
