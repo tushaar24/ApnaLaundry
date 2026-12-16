@@ -1,0 +1,91 @@
+name: MyLaundry Play
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Action to perform
+        type: choice
+        options: [status, build, draft, release]
+        default: status
+        required: true
+      track:
+        description: Google Play track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+        required: true
+      confirmation:
+        description: For draft or release, enter the exact prod commit SHA
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  play:
+    if: github.ref == 'refs/heads/prod' && github.repository_id == '1380241533'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: mylaundry-play-${{ inputs.operation == 'status' && github.run_id || 'write' }}
+      cancel-in-progress: false
+    env:
+      OPERATION: ${{ inputs.operation }}
+      TRACK: ${{ inputs.track }}
+    steps:
+      - name: Check requested operation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          case "$TRACK" in internal|alpha|beta|production) ;; *) exit 1 ;; esac
+          case "$OPERATION" in
+            status|build) ;;
+            draft|release) test "$CONFIRMATION" = "$GITHUB_SHA" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        if: inputs.operation != 'status'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build release bundle
+        if: inputs.operation != 'status'
+        run: ./gradlew --no-daemon :app:bundleRelease -x uploadCrashlyticsMappingFileRelease
+      - name: Sign and verify the upload bundle
+        if: inputs.operation != 'status'
+        env:
+          STORE: ${{ secrets.MYLAUNDRY_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MYLAUNDRY_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MYLAUNDRY_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MYLAUNDRY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$key"' EXIT
+          : "${STORE:?Missing upload keystore}" "${STORE_PASSWORD:?Missing store password}" "${KEY_ALIAS:?Missing key alias}"
+          export KEY_PASSWORD="${KEY_PASSWORD:-$STORE_PASSWORD}"
+          printf '%s' "$STORE" | base64 --decode > "$key"
+          jarsigner -keystore "$key" -storepass:env STORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -signedjar "$RUNNER_TEMP/signed.aab" app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          jarsigner -verify "$RUNNER_TEMP/signed.aab" | grep -F 'jar verified.'
+      - name: Authenticate to Play
+        if: inputs.operation != 'build'
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/220456914374/locations/global/workloadIdentityPools/mylaundry-play/providers/github-actions
+          service_account: play-console-mcp@project-9345b7a8-a330-4423-b65.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Check status or upload the signed bundle
+        if: inputs.operation != 'build'
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: python3 .github/mylaundry_play.py
