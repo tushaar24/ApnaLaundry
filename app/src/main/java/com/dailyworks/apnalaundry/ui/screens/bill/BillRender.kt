@@ -543,7 +543,13 @@ object BillRender {
                 cy += 22
                 font(14f, 400)
                 text(l.qty, qtyX, cy, Paint.Align.CENTER)
+                // A by-weight line ("3 kg" · "₹60.00/kg") is wider than the Qty/Rate gap: shrink
+                // the rate to fit instead of printing it over the quantity.
+                val rateRoom = rateR - qtyX - p.measureText(l.qty) / 2 - 8
+                val rateW = p.measureText(l.unit)
+                if (rateW > rateRoom && rateRoom > 0) font(14f * rateRoom / rateW, 400)
                 text(l.unit, rateR, cy, Paint.Align.RIGHT)
+                font(14f, 400)
                 text(l.totalExact.ifEmpty { l.amount }, right, cy, Paint.Align.RIGHT)
                 wrap(p, l.name.ifEmpty { l.item }, itemW).forEachIndexed { k, s ->
                     if (k > 0) cy += 18
