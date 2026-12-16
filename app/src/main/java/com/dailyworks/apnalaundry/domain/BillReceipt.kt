@@ -77,11 +77,26 @@ data class BillReceipt(
     )
 
     companion object {
-        /** A real order's bill, with the customer's old baaki / advance from the khata (a cancelled order's bill: without). */
+        /**
+         * A real order's bill, with the customer's old baaki / advance from the khata — unless the owner
+         * left it off this bill at New order ([Order.khataOnBill], 1.0.24), or the order is cancelled.
+         */
         fun of(state: LaundryState, o: Order): BillReceipt {
             val c = Selectors.customer(state, o.custId)
-            val balance = if (o.status == OrderStatus.CANCELLED) null else LaundryMath.balance(o.custId, state.ledger, state.orders)
+            val balance = if (o.status == OrderStatus.CANCELLED || !o.khataOnBill) null else LaundryMath.balance(o.custId, state.ledger, state.orders)
             return build(state.shop, c.name, c.phone, o, sample = false, expressPct = null, template = null, custAddress = c.address, balance = balance)
+        }
+
+        /**
+         * What [o]'s bill would add as old baaki (+) or take off as advance (−) from the customer's
+         * khata — the bill's [Khata.previous]; [o] = null for an order not saved yet. New order shows
+         * it beside "Old baaki / advance on this bill" (1.0.24).
+         */
+        fun previousKhata(state: LaundryState, custId: String, o: Order?): Int {
+            val balance = LaundryMath.balance(custId, state.ledger, state.orders)
+            if (o == null || o.status == OrderStatus.CANCELLED) return balance
+            val total = LaundryMath.gstOf(o).total
+            return balance - (total - paidOn(o, total))
         }
 
         /** The onboarding preview: a sample order built from the owner's rates. */
@@ -204,7 +219,7 @@ data class BillReceipt(
                 logoId = shop.logoId,
                 taxInvoice = gst.on && gstin.isNotEmpty(),
                 billNo = "Bill #${o.no()}",
-                date = AppDate.plain(o.createdOn),
+                date = AppDate.plain(BillDate.shown(o)),
                 customerName = custName,
                 customerPhone = if (phone.isNotEmpty()) "+91 ${Selectors.fmtPhone(phone)}" else "",
                 customerAddress = customerAddress(shop, custAddress),
@@ -221,7 +236,7 @@ data class BillReceipt(
                 terms = BillDetails.termLines(shop.terms, shop.termsCustom),
                 orderNo = o.no(),
                 customerMobile = phone,
-                createdAt = AppDate.dmy(o.createdOn),
+                createdAt = AppDate.dmy(BillDate.shown(o)),
                 dateLabel = when {
                     o.status == OrderStatus.DELIVERED && o.doneDate.isNotEmpty() -> "Delivered Date"
                     o.deliveryDate.isNotEmpty() -> "Delivery Date"

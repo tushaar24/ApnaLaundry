@@ -85,6 +85,10 @@ export interface Order {
   gstPct: number; // 18, 5, 12 … may be fractional
   gstMode: GstMode; // "excl" = added on top of the price, "incl" = already in the price
   note: string; // owner's free-text note ("starch the shirts"); "" = none
+  // Date on the bill of an order entered after the fact (pickup before the day it was made); "" = createdOn (1.0.24).
+  billDate: string;
+  // Old baaki / advance from the khata on this order's bill (the owner's choice at New order; true = as before 1.0.24).
+  khataOnBill: boolean;
   lines: OrderLine[];
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { billDateForEdit, billDateOf } from "@/domain/billDate";
 import * as AppDate from "@/core/appdate";
 import { rupees } from "@/core/money";
 import { syncNow as clockNow } from "@/core/syncclock";
@@ -652,6 +653,7 @@ export interface SaveOrderArgs {
   quickPieces: number;
   serialNo: string; // "" = the order id
   note: string; // owner's note ("" = none)
+  khataOnBill?: boolean; // old baaki / advance on this bill (1.0.24; default true)
 }
 
 function quickLine(amount: number, pieces: number): OrderLine {
@@ -698,6 +700,9 @@ export function saveOrder(a: SaveOrderArgs): SaveOrderResult {
       exPct: fields.exPct, discount: fields.discount, discPct: fields.discPct,
       gstOn: fields.gstOn, gstPct: fields.gstPct, gstMode: fields.gstMode,
       lines: newLines, serialNo: fields.serialNo, note: fields.note,
+      // Pickup moved to a day before the order was made → the bill is dated that day.
+      billDate: billDateForEdit(o.billDate ?? "", o.createdOn, o.pickupDate, fields.pickupDate),
+      khataOnBill: a.khataOnBill !== false,
     };
     updated = withPctExtras(updated, st.shop.expressPct);
     if (updated.status === "CREATED" && newLines.length > 0 && a.pickup === "SHOP") {
@@ -743,6 +748,8 @@ export function saveOrder(a: SaveOrderArgs): SaveOrderResult {
     gstOn: fields.gstOn, gstPct: fields.gstPct, gstMode: fields.gstMode,
     pre: 0, paid: 0, doneAt: "", doneDate: "", createdOn: AppDate.today(),
     billSent: false, pieces: 0, lines: fields.lines, serialNo: fields.serialNo, note: fields.note,
+    // An order entered after the fact (pickup on an earlier day) is billed on its pickup day.
+    billDate: billDateOf(fields.pickupDate, AppDate.today()), khataOnBill: a.khataOnBill !== false,
   };
   setRows((r) => ({
     ...r,

@@ -100,6 +100,12 @@ data class Order(
     val gstPct: Double = 0.0,        // 18, 5, 12 … may be fractional
     val gstMode: String = Gst.EXCL,  // Gst.EXCL = added on top of the price, Gst.INCL = already in the price
     val note: String = "",           // owner's free-text note ("starch the shirts"); "" = none
+    // Date printed on the bill when it isn't the day the order was made (an order entered after the
+    // fact: pickup on an earlier day, see BillDate); "" = [createdOn]. App 1.0.24.
+    val billDate: String = "",
+    // Old baaki / advance from the customer's khata on this order's bill (the owner's choice at New
+    // order; true = as every bill before 1.0.24). App 1.0.24.
+    val khataOnBill: Boolean = true,
 ) {
     /** The number shown as "#…" on the order and its bill: the owner's serial, else the id. */
     fun no(): String = serialNo.trim().ifEmpty { id.toString() }

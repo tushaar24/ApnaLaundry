@@ -98,7 +98,7 @@ export interface BillReceipt {
 export type BillOrder = Pick<
   Order,
   "id" | "status" | "createdOn" | "deliveryDate" | "doneDate" | "express" | "exAmt" | "fee" | "discount" | "lines"
-> & Partial<Pick<Order, "paid" | "pre" | "deliveryTime" | "serialNo" | "gstOn" | "gstPct" | "gstMode" | "pieces" | "note">>;
+> & Partial<Pick<Order, "paid" | "pre" | "deliveryTime" | "serialNo" | "gstOn" | "gstPct" | "gstMode" | "pieces" | "note" | "billDate">>;
 
 /** The shop fields a bill shows (older servers send only name + phone). */
 export type BillShop = { name: string; phone: string } & Partial<BillDetails>;
@@ -215,10 +215,25 @@ function payStatusOf(paid: number, total: number): string {
   return `Paid ${rupees(paid)} · to pay ${rupees(total - paid)}`;
 }
 
-/** A real order's bill, with the customer's old baaki / advance from the khata (a cancelled order's bill: without). */
+/**
+ * What `o`'s bill would add as old baaki (+) or take off as advance (−) from the customer's khata —
+ * the bill's khata.previous; `o` = null for an order not saved yet. New order shows it beside
+ * "Old baaki / advance on this bill" (1.0.24). Port twin: app BillReceipt.previousKhata.
+ */
+export function previousKhata(state: LaundryState, custId: string, o: Order | null): number {
+  const balance = Sel.balance(state, custId);
+  if (!o || o.status === "CANCELLED") return balance;
+  const total = gstOf(o).total;
+  return balance - (total - paidOn(o, total));
+}
+
+/**
+ * A real order's bill, with the customer's old baaki / advance from the khata — unless the owner
+ * left it off this bill at New order (khataOnBill, 1.0.24), or the order is cancelled.
+ */
 export function billReceipt(state: LaundryState, o: Order, opts: ReceiptOptions = {}): BillReceipt {
   const c = Sel.customer(state, o.custId);
-  const balance = o.status === "CANCELLED" ? undefined : Sel.balance(state, o.custId);
+  const balance = o.status === "CANCELLED" || o.khataOnBill === false ? undefined : Sel.balance(state, o.custId);
   return receiptFrom({ shop: state.shop, customer: c, order: o }, { balance, ...opts });
 }
 
@@ -268,7 +283,7 @@ export function receiptFrom({ shop, customer: c, order: o }: BillData, opts: Rec
     },
     taxInvoice: gst.on && gstin !== "",
     billNo: `Bill #${Sel.orderNo(o)}`,
-    date: AppDate.plain(o.createdOn),
+    date: AppDate.plain(o.billDate || o.createdOn),
     customer: {
       name: c.name,
       phone: phone ? `+91 ${Sel.fmtPhone(phone)}` : "",
@@ -287,7 +302,7 @@ export function receiptFrom({ shop, customer: c, order: o }: BillData, opts: Rec
     terms: termLines(d),
     orderNo: Sel.orderNo(o),
     customerMobile: phone,
-    createdAt: AppDate.dmy(o.createdOn),
+    createdAt: AppDate.dmy(o.billDate || o.createdOn),
     dateLabel: o.status === "DELIVERED" && o.doneDate ? "Delivered Date" : o.deliveryDate ? "Delivery Date" : "",
     dateValue: o.status === "DELIVERED" && o.doneDate ? AppDate.dmy(o.doneDate) : AppDate.dmy(o.deliveryDate),
     subtotalExact: exact(clothesOf(o)),

@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import * as AppDate from "@/core/appdate";
 import { rupees } from "@/core/money";
 import { isGstinValid } from "@/domain/billDetails";
+import { billDateOf } from "@/domain/billDate";
+import { previousKhata } from "@/domain/billReceipt";
 import {
   GST_RATE_CHIPS, fmtPct, gstCalc, gstHint, gstInclusiveLine, gstPctFrom, gstRowLabel, gstRowValue, roundOffValue, type GstMode,
 } from "@/domain/gst";
@@ -83,6 +85,7 @@ function NewOrderScreen() {
   const [gstMode, setGstMode] = useState<GstMode>(state.shop.gstMode);
   const [serialText, setSerialText] = useState(""); // "" = the order id
   const [note, setNote] = useState(""); // owner's note on the order
+  const [khataOnBill, setKhataOnBill] = useState(true); // old baaki / advance on this bill (1.0.24)
   const [serialTouched, setSerialTouched] = useState(false);
   const [quickAmt, setQuickAmt] = useState("");
   const [quickPcs, setQuickPcs] = useState("");
@@ -123,6 +126,7 @@ function NewOrderScreen() {
     setGstMode(o.gstOn ? o.gstMode : state.shop.gstMode);
     setSerialText(Sel.orderNo(o)); // the number it shows today (its serial, else the order id)
     setNote(o.note ?? "");
+    setKhataOnBill(o.khataOnBill !== false);
     // Same base as the live auto amount below: every line, quick amount included.
     const clothesTotalForEx = o.lines.reduce((s, l) => s + l.amt, 0);
     if (o.express && o.exPct > 0) { setExMode("pct"); setExPctText(String(o.exPct)); }
@@ -250,6 +254,7 @@ function NewOrderScreen() {
       quickPieces: showQuickBox ? parseInt(quickPcs, 10) || 0 : 0,
       serialNo: serialText,
       note,
+      khataOnBill,
     });
     // The saved form must not stay in history (the app's nav graph pops it) —
     // otherwise browser Back lands on a blank "New order" after saving.
@@ -311,6 +316,7 @@ function NewOrderScreen() {
                     {" · "}
                     {Sel.orderCount(state, cust) > 0 ? Sel.countNoun(Sel.orderCount(state, cust), "order") : "New customer"}
                     {Sel.balance(state, cust.id) > 0 ? ` · ${rupees(Sel.balance(state, cust.id))} baaki` : ""}
+                    {Sel.balance(state, cust.id) < 0 ? ` · ${rupees(-Sel.balance(state, cust.id))} advance` : ""}
                   </div>
                 </div>
                 {editId == null ? (
@@ -401,6 +407,7 @@ function NewOrderScreen() {
               onPickDate={setPickupDate}
               onPickTime={setPickupTime}
             />
+            <BillDateHint pickupDate={pickupDate} madeOn={editingOrder?.createdOn || AppDate.today()} />
             <div className="flex flex-col gap-2">
               <DateRow
                 label="Delivery"
@@ -555,6 +562,15 @@ function NewOrderScreen() {
               className="w-full resize-none rounded-xl border-[1.5px] border-fieldborder bg-card px-3.5 py-3 text-[16px] font-semibold outline-none placeholder:font-normal placeholder:text-faint focus:border-blue"
             />
           </div>
+
+          {/* ---- old baaki / advance on this bill ---- */}
+          {cust ? (
+            <KhataOnBillCard
+              previous={previousKhata(state, cust.id, editingOrder ?? null)}
+              on={khataOnBill}
+              onToggle={() => setKhataOnBill((v) => !v)}
+            />
+          ) : null}
 
           {/* ---- live bill (mobile, inline) ---- */}
           <div className="lg:hidden">{billCard}</div>
@@ -885,6 +901,40 @@ function GstCard({
             <span className="text-[12px] leading-snug text-disabledfg">{footnote}</span>
           </div>
         ) : null}
+      </div>
+    </AppCard>
+  );
+}
+
+/** Under the pickup date: an order entered after the fact is billed on its pickup day (domain/billDate). */
+function BillDateHint({ pickupDate, madeOn }: { pickupDate: string; madeOn: string }) {
+  const d = billDateOf(pickupDate, madeOn);
+  if (!d) return null;
+  return <div className="-mt-2 text-[13px] font-semibold text-blue">The bill will be dated {AppDate.plain(d)}, the pickup day.</div>;
+}
+
+/**
+ * Old baaki / advance on this bill (Vishal's report, 14 Dec 2026): a customer with something in the
+ * khata gets a switch — on (the default, as before 1.0.24) the bill adds the old baaki or takes the
+ * advance off "Total to pay"; off, the bill shows this order only. Port twin: app KhataOnBillCard.
+ */
+function KhataOnBillCard({ previous, on, onToggle }: { previous: number; on: boolean; onToggle: () => void }) {
+  if (previous === 0) return null;
+  const owes = previous > 0;
+  const amount = rupees(Math.abs(previous));
+  const sub = owes
+    ? on ? "Added to “Total to pay” on this bill." : "Not on this bill. It stays in the khata."
+    : on ? "Taken off “Total to pay” on this bill." : "Not used on this bill. It stays in the khata.";
+  return (
+    <AppCard>
+      <div className="flex w-full items-center p-3.5">
+        <div className="min-w-0 flex-1">
+          <div className={cls("text-[15px] font-bold", owes ? "text-orangetext" : "text-greentext")}>
+            {owes ? `Old baaki ${amount}` : `Advance with you ${amount}`}
+          </div>
+          <div className="text-[13px] text-muted">{sub}</div>
+        </div>
+        <Toggle on={on} onToggle={onToggle} />
       </div>
     </AppCard>
   );
