@@ -280,6 +280,11 @@ function layout(ctx: CanvasRenderingContext2D, r: BillReceipt, draw: boolean, mi
       if (l.sub) lines(l.sub, 12.5, 400, BODY, itemW, left, "left", C.heading, 16);
       p.y += 10;
     });
+    if (r.note) {
+      rule({ width: 0.8, color: C.border });
+      lines(`Note: ${r.note}`, 12.5, 400, BODY, right - left, left, "left", C.heading, 17);
+      p.y += 8;
+    }
     rule({ width: 1.2, color: C.ink });
 
     // Subtotal, extras, Total
@@ -290,6 +295,7 @@ function layout(ctx: CanvasRenderingContext2D, r: BillReceipt, draw: boolean, mi
       font(strong ? 17 : 14.5, 700, BODY);
       text(value, right, p.y, "right", color);
     };
+    if (r.pieces) invRow("Total pieces", r.pieces);
     invRow("Subtotal", r.subtotalExact || r.subtotal);
     for (const e of r.extras) invRow(e.label, e.exact || e.value, false, e.discount ? C.green : C.ink);
     p.y += 12;
@@ -394,6 +400,11 @@ function layout(ctx: CanvasRenderingContext2D, r: BillReceipt, draw: boolean, mi
     const sub = [l.rate, l.sub].filter(Boolean).join(" · ");
     if (sub) lines(sub, 12, 400, BODY, itemW, itemX, "left", C.muted, 15);
   });
+  // 4b. the owner's note on the order
+  if (r.note) {
+    p.y += 4;
+    lines(`Note: ${r.note}`, 12.5, 400, BODY, right - left, left, "left", C.muted, 17);
+  }
   p.y += 12;
   rule();
 
@@ -405,6 +416,7 @@ function layout(ctx: CanvasRenderingContext2D, r: BillReceipt, draw: boolean, mi
     font(13.5, 600);
     text(value, right, p.y, "right", color);
   };
+  if (r.pieces) row("Total pieces", r.pieces);
   row("Subtotal", r.subtotal);
   for (const e of r.extras) row(e.label, e.value, e.discount ? C.green : C.ink);
   p.y += 12;

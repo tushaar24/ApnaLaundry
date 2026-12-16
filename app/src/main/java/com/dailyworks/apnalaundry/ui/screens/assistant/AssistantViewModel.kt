@@ -240,7 +240,7 @@ class AssistantViewModel(
      * within the free orders, a new order may be saved.
      */
     suspend fun orderAllowed(): Boolean {
-        val made = repo.liveOrderCountAllShops()
+        val made = repo.freeLimitOrderCountAllShops() // deleted orders count too, as in OrderLimitGate
         val planEnded = shopDir.list().count { it.staff == null } > FREE_SHOPS // staff shops aren't the owner's
         if (billing.savedActive() || (!planEnded && made < billing.savedFreeOrders())) return true
         billing.refreshSaved() // paid on the website / another phone since?

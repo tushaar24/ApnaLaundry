@@ -444,10 +444,16 @@ object BillRender {
                 val sub = listOf(l.rate, l.sub).filter { it.isNotEmpty() }.joinToString(" · ")
                 if (sub.isNotEmpty()) lines(sub, 12f, 400, false, itemW, itemX, Paint.Align.LEFT, MUTED, 15f)
             }
+            // 4b. the owner's note on the order
+            if (r.note.isNotEmpty()) {
+                cy += 4
+                lines("Note: ${r.note}", 12.5f, 400, false, right - left, left, Paint.Align.LEFT, MUTED, 17f)
+            }
             cy += 12
             rule(cy)
 
-            // 5. totals
+            // 5. totals — how many clothes first, then the money
+            if (r.pieces.isNotEmpty()) totalRow("Total pieces", r.pieces)
             totalRow("Subtotal", r.subtotal)
             r.extras.forEach { totalRow(it.label, it.value, if (it.discount) GREEN else INK) }
             cy += 12
@@ -537,7 +543,13 @@ object BillRender {
                 cy += 22
                 font(14f, 400)
                 text(l.qty, qtyX, cy, Paint.Align.CENTER)
+                // A by-weight line ("3 kg" · "₹60.00/kg") is wider than the Qty/Rate gap: shrink
+                // the rate to fit instead of printing it over the quantity.
+                val rateRoom = rateR - qtyX - p.measureText(l.qty) / 2 - 8
+                val rateW = p.measureText(l.unit)
+                if (rateW > rateRoom && rateRoom > 0) font(14f * rateRoom / rateW, 400)
                 text(l.unit, rateR, cy, Paint.Align.RIGHT)
+                font(14f, 400)
                 text(l.totalExact.ifEmpty { l.amount }, right, cy, Paint.Align.RIGHT)
                 wrap(p, l.name.ifEmpty { l.item }, itemW).forEachIndexed { k, s ->
                     if (k > 0) cy += 18
@@ -545,6 +557,11 @@ object BillRender {
                 }
                 if (l.sub.isNotEmpty()) lines(l.sub, 12.5f, 400, false, itemW, left, Paint.Align.LEFT, HEADING, 16f)
                 cy += 10
+            }
+            if (r.note.isNotEmpty()) {
+                rule(cy, width = 0.8f, color = BORDER)
+                lines("Note: ${r.note}", 12.5f, 400, false, right - left, left, Paint.Align.LEFT, HEADING, 17f)
+                cy += 8
             }
             rule(cy, width = 1.2f, color = INK)
 
@@ -556,6 +573,7 @@ object BillRender {
                 font(if (strong) 17f else 14.5f, 700)
                 text(value, right, cy, Paint.Align.RIGHT, color)
             }
+            if (r.pieces.isNotEmpty()) row("Total pieces", r.pieces)
             row("Subtotal", r.subtotalExact.ifEmpty { r.subtotal })
             r.extras.forEach { row(it.label, it.exact, color = if (it.discount) GREEN else INK) }
             cy += 12

@@ -820,6 +820,15 @@ class LaundryRepository(
     /** The owner's own shops (orders made as staff in someone else's shop don't count). */
     suspend fun liveOrderCountAllShops(): Int = shops.list().filter { it.staff == null }.sumOf { shops.db(it.id).orderDao().countLive() }
 
+    /**
+     * The free-orders limit (OrderLimitGate, the assistant's orderAllowed): orders made across the
+     * owner's own shops, DELETED ONES INCLUDED — deleting orders must not free free slots. (An order
+     * undone right after saving is a tombstone too, so it counts.) Only for the limit; every
+     * screen count stays [liveOrderCount] / [liveOrderCountAllShops].
+     */
+    suspend fun freeLimitOrderCountAllShops(): Int =
+        shops.list().filter { it.staff == null }.sumOf { shops.db(it.id).orderDao().countIncludingDeleted() }
+
     // ---------------- new / edit order ----------------
     data class SaveOrderResult(val orderId: Int, val goToBill: Boolean, val toast: String?, val undo: Snapshot?, val edited: Boolean)
 
@@ -832,6 +841,7 @@ class LaundryRepository(
         discPct: Int = 0, // 0 = discount is a fixed ₹ amount
         gstOn: Boolean = false, gstPct: Double = 0.0, gstMode: String = Gst.EXCL,
         note: String = "",
+        khataOnBill: Boolean? = null, // old baaki / advance on this order's bill (1.0.24); null = keep (edit) / on (new)
     ): SaveOrderResult {
         val undo = snapshot()
         val st = current()
@@ -855,6 +865,10 @@ class LaundryRepository(
                 discount = fields.discount, lines = newLines, serialNo = serialNo.trim(),
                 exPct = if (fields.express) exPct else 0, discPct = discPct,
                 gstOn = gstOn && gstPct > 0, gstPct = gstPct, gstMode = gstMode, note = note.trim().take(500),
+                // Pickup moved to a day before the order was made → the bill is dated that day.
+                billDate = BillDate.forEdit(o.billDate, o.createdOn, o.pickupDate, fields.pickupDate),
+                // The assistant's edits don't send it: keep the owner's choice.
+                khataOnBill = khataOnBill ?: o.khataOnBill,
             )
             updated = LaundryMath.withPctExtras(updated, st.shop.expressPct)
             if (updated.status == OrderStatus.CREATED && newLines.isNotEmpty() && pickup == Route.SHOP) {
@@ -895,7 +909,11 @@ class LaundryRepository(
                 pickupDate = fields.pickupDate, pickupTime = fields.pickupTime, deliveryDate = fields.deliveryDate,
                 deliveryTime = fields.deliveryTime, ddAuto = fields.ddAuto, status = status, cancelReason = "",
                 fee = fields.fee, express = fields.express, exAmt = fields.exAmt, discount = fields.discount,
-                pre = 0, paid = 0, doneAt = "", doneDate = "", createdOn = AppDate.TODAY, billSent = false,
+                pre = 0, paid = 0, doneAt = "", doneDate = "",
+                createdOn = AppDate.TODAY, billSent = false,
+                // An order entered after the fact (pickup on an earlier day) is billed on its pickup day.
+                billDate = BillDate.of(fields.pickupDate, AppDate.TODAY),
+                khataOnBill = khataOnBill ?: true,
                 pieces = 0, lines = fields.lines,
                 serialNo = serialNo.trim(), exPct = if (fields.express) exPct else 0, discPct = discPct,
                 gstOn = gstOn && gstPct > 0, gstPct = gstPct, gstMode = gstMode, note = note.trim().take(500),

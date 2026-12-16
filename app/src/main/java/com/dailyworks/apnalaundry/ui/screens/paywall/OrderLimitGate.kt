@@ -55,7 +55,8 @@ private enum class Access { OPEN, PAYWALL }
  *
  * Free orders: 5, or what the server lists for the owner's phone — counted
  * across all their shops (the 2nd shop is free, but doesn't double them),
- * orders not deleted, so deleting one frees a slot. More shops than the free
+ * deleted orders included, so deleting orders doesn't free slots
+ * ([LaundryRepository.freeLimitOrderCountAllShops]). More shops than the free
  * ones (a plan that ended): no new order in any shop until a plan again —
  * every shop stays open to see ("Your plan has ended").
  *
@@ -77,7 +78,7 @@ fun OrderLimitGate(onBack: () -> Unit, content: @Composable () -> Unit) {
     var planEnded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        made = repo.liveOrderCountAllShops()
+        made = repo.freeLimitOrderCountAllShops()
         limit = billing.savedFreeOrders()
         planEnded = shopDir.list().count { it.staff == null } > FREE_SHOPS // staff shops aren't the owner's
         if (billing.savedActive() || (!planEnded && made < limit)) {

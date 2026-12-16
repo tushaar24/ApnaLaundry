@@ -70,6 +70,9 @@ data class OrderDto(
     val gstOn: Boolean? = null, val gstPct: Double? = null, val gstMode: String? = null,
     // The owner's note; older servers / clients omit it (the server writes it only when present).
     val note: String? = null,
+    // 1.0.24: bill date of an order entered after the fact ("" = createdOn) and the khata-on-bill
+    // choice. Older servers / clients omit them (the server writes them only when present).
+    val billDate: String? = null, val khataOnBill: Boolean? = null,
 )
 
 @Serializable
@@ -203,6 +206,7 @@ fun OrderEntity.toDto() = OrderDto(
     id, custId, pickup, delivery, pickupDate, pickupTime, deliveryDate, deliveryTime, ddAuto, status,
     cancelReason, fee, express, exAmt, discount, pre, paid, doneAt, doneDate, createdOn, billSent,
     pieces, linesJson, deleted, updatedAt, serialNo, exPct, discPct, gstOn, gstPct, gstMode, note,
+    billDate, khataOnBill,
 )
 fun OrderDto.toEntity() = OrderEntity(
     id, custId, pickup, delivery, pickupDate, pickupTime, deliveryDate, deliveryTime, ddAuto, status,
@@ -211,6 +215,7 @@ fun OrderDto.toEntity() = OrderEntity(
     exPct = exPct ?: 0, discPct = discPct ?: 0,
     gstOn = gstOn ?: false, gstPct = Gst.pctFrom(gstPct), gstMode = Gst.modeOrDefault(gstMode),
     note = note ?: "",
+    billDate = billDate ?: "", khataOnBill = khataOnBill ?: true,
 )
 
 fun LedgerEntity.toDto() = LedgerDto(id, custId, date, time, ts, kind, amt, method, tag, cover, toOld, toAdv, ref, note, deleted, updatedAt)

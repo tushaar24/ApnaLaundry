@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { rupees } from "@/core/money";
+import { normalizePhone } from "@/core/phone";
 import type { LaundryState, PayMethod } from "@/domain/models";
 import * as Sel from "@/domain/selectors";
 import * as Repo from "@/data/repository";
@@ -49,6 +50,22 @@ export function CustomerFormSheet({
       : undefined;
   const addrNeeded = !!form.needAddress && form.ctx === "order";
   const valid = name.trim() !== "" && phone.length === 10 && !dup && (!addrNeeded || address.trim() !== "");
+  // Owners saw a greyed Save with no reason: once they have typed anything, say what is still missing.
+  const [touched, setTouched] = useState(false);
+  const whyBlocked =
+    !touched || valid
+      ? null
+      : name.trim() === ""
+        ? "Enter the customer's name"
+        : phone.length < 10
+          ? "Enter a valid 10-digit mobile number"
+          : dup
+            ? "This number is already saved"
+            : "Add the address for home pickup / delivery";
+  const touch = <T,>(set: (v: T) => void) => (v: T) => {
+    setTouched(true);
+    set(v);
+  };
 
   return (
     // Editing: the id stays, so the customer's orders and khata stay with them and show the new details.
@@ -58,11 +75,11 @@ export function CustomerFormSheet({
       onDismiss={onDismiss}
     >
       <div className="flex flex-col gap-3">
-        <Field label="Name" value={name} onChange={setName} placeholder="Customer name" />
+        <Field label="Name" value={name} onChange={touch(setName)} placeholder="Customer name" />
         <Field
           label="Phone"
           value={phone}
-          onChange={(v) => setPhone(v.replace(/\D/g, "").slice(0, 10))}
+          onChange={touch((v: string) => setPhone((prev) => normalizePhone(v, prev)))}
           placeholder="10-digit number"
           prefix="+91"
           inputMode="tel"
@@ -98,7 +115,7 @@ export function CustomerFormSheet({
           </div>
           <FieldBox
             value={address}
-            onChange={setAddress}
+            onChange={touch(setAddress)}
             placeholder="House, area, landmark"
             borderColor={addrNeeded && address.trim() === "" ? "var(--color-orangeborder)" : undefined}
           />
@@ -112,6 +129,9 @@ export function CustomerFormSheet({
             prefix="₹"
             inputMode="numeric"
           />
+        ) : null}
+        {whyBlocked ? (
+          <div className="text-center text-[13px] font-semibold text-orangedeep">{whyBlocked}</div>
         ) : null}
         <PrimaryButton
           disabled={!valid}

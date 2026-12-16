@@ -317,7 +317,7 @@ and the app) — split activation funnels (Order Saved, Order Delivered,
 | `Tour Skipped` | `step`, `part` | "Skip guide" — the guide ends (Settings can replay it) |
 | `Tour Completed` | — | Finish on the last card |
 | `Tour Sound Off` / `Tour Sound On` | `step` | the guide's sound button (remembered on the phone) |
-| `Support Contacted` | `method` (`call`\|`whatsapp`), `from` (`settings`\|`tour_end`) | Settings → Need help? Call us / WhatsApp us, or the guide's last card |
+| `Support Contacted` | `method` (`call`\|`whatsapp`), `from` (`settings`\|`tour_end`\|`paywall`\|`login`) | Settings → Need help? Call us / WhatsApp us, the guide's last card, or the "Need help?" link on the paywall (`paywall`, both designs, also the hard gate) and on the login OTP step (`login`) |
 
 ### Multi-shop (Android 1.0.11, paid)
 
@@ -389,6 +389,7 @@ revenue events can't be spoofed or lost if the app closes.
 | ----- | ------ | ---------- | ---------- |
 | `Paywall Shown` | client | web: `default_plan`; Android: `from` (`free_orders`\|`plan_ended`\|`add_shop`\|`settings`\|`hard_trial`\|`first_order`), `default_plan`, `order_count` (orders not deleted), `amount` (default plan, paise), `trial` (₹2 trial offered), `video` (intro video on it) | paywall/trial screen shown with its plans (not the Settings status row) |
 | `Paywall Closed` | client | `from`, `how` (`close_button`\|`back`), `seconds_on_screen` | Android: left a shown paywall without paying (✕ or Back), once per paywall |
+| `Paywall One Time Tapped` | client | `from` (as `Paywall Shown`), `amount` (yearly price, paise) | Android: "Pay once — no AutoPay" under the paywall's Pay button — opens the website's one-time page (`mylaundry.work/autopay/<userId>`: a year at the yearly price, no mandate). Back in the app, billing is re-checked; paid there → the paywall lets the owner through |
 | `Paywall Check Failed` | client | `from` (`hard_trial`) | Android: the billing check before the hard-trial paywall failed after retries (offline) — the owner sees "Try again" |
 | `Paywall FAQ Opened` | client | — | Android: the paywall's FAQ opened |
 | `Paywall Video Started` | client | `muted` | Android: the paywall video started playing (first time) |
@@ -444,6 +445,9 @@ sets profile property **`Free_Orders_Variant`** = `free_3` | `free_5` at
 sign-up and on every app start; shops outside the test don't have it. Only
 1.0.10+ applies the number, so analyse shops first seen on 1.0.10+. The
 paywall is `Free Orders Over Shown {orders}` / `Paywall Shown {from: free_orders, order_count}`.
+From the 2026-12 owner fixes, the free-orders limit counts deleted orders too (deleting
+orders no longer frees slots), so `Free Orders Over Shown {orders}` includes deleted ones;
+`Paywall Shown {order_count}` still counts orders not deleted.
 Details and the analysis plan: `docs/deploy/2026-10-14-free-orders-ab.md`.
 
 Profile property `subscription_status` (+ `plan`) is kept current from the

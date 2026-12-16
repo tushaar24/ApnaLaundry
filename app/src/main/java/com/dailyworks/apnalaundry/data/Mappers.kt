@@ -36,6 +36,7 @@ fun OrderEntity.toDomain() = Order(
     deliveryTime, ddAuto, OrderStatus.valueOf(status), cancelReason, fee, express, exAmt, discount,
     pre, paid, doneAt, doneDate, createdOn, billSent, pieces, decodeLines(linesJson), serialNo, exPct, discPct,
     gstOn = gstOn, gstPct = gstPct, gstMode = Gst.modeOrDefault(gstMode), note = note,
+    billDate = billDate, khataOnBill = khataOnBill,
 )
 
 fun Order.toEntity() = OrderEntity(
@@ -43,6 +44,7 @@ fun Order.toEntity() = OrderEntity(
     status.name, cancelReason, fee, express, exAmt, discount, pre, paid, doneAt, doneDate, createdOn,
     billSent, pieces, encodeLines(lines), serialNo = serialNo, exPct = exPct, discPct = discPct,
     gstOn = gstOn, gstPct = gstPct, gstMode = gstMode, note = note,
+    billDate = billDate, khataOnBill = khataOnBill,
 )
 
 fun LedgerEntity.toDomain() = LedgerEntry(

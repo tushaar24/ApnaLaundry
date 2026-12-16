@@ -44,6 +44,10 @@ data class BillReceipt(
     val totalExact: String = "",
     // Real bills of a customer with old baaki or advance in the khata (else null): drawn instead of [payStatus].
     val khata: Khata? = null,
+    // "12" — the clothes on the bill, drawn as "Total pieces" over the subtotal ("" = none counted).
+    val pieces: String = "",
+    // The owner's note on the order ("Starch the shirts"), under the lines; "" = none.
+    val note: String = "",
 ) {
     /**
      * [name] / [qty] / [unit] / [totalExact]: the Invoice design's columns —
@@ -73,11 +77,26 @@ data class BillReceipt(
     )
 
     companion object {
-        /** A real order's bill, with the customer's old baaki / advance from the khata (a cancelled order's bill: without). */
+        /**
+         * A real order's bill, with the customer's old baaki / advance from the khata — unless the owner
+         * left it off this bill at New order ([Order.khataOnBill], 1.0.24), or the order is cancelled.
+         */
         fun of(state: LaundryState, o: Order): BillReceipt {
             val c = Selectors.customer(state, o.custId)
-            val balance = if (o.status == OrderStatus.CANCELLED) null else LaundryMath.balance(o.custId, state.ledger, state.orders)
+            val balance = if (o.status == OrderStatus.CANCELLED || !o.khataOnBill) null else LaundryMath.balance(o.custId, state.ledger, state.orders)
             return build(state.shop, c.name, c.phone, o, sample = false, expressPct = null, template = null, custAddress = c.address, balance = balance)
+        }
+
+        /**
+         * What [o]'s bill would add as old baaki (+) or take off as advance (−) from the customer's
+         * khata — the bill's [Khata.previous]; [o] = null for an order not saved yet. New order shows
+         * it beside "Old baaki / advance on this bill" (1.0.24).
+         */
+        fun previousKhata(state: LaundryState, custId: String, o: Order?): Int {
+            val balance = LaundryMath.balance(custId, state.ledger, state.orders)
+            if (o == null || o.status == OrderStatus.CANCELLED) return balance
+            val total = LaundryMath.gstOf(o).total
+            return balance - (total - paidOn(o, total))
         }
 
         /** The onboarding preview: a sample order built from the owner's rates. */
@@ -95,6 +114,22 @@ data class BillReceipt(
             l.kg > 0 -> "${Money.rupees(l.price)}/kg"
             else -> "${Money.rupees(l.price)} each"
         }
+
+        /**
+         * How many clothes the bill is for: every line's count (a by-weight bag's
+         * listed clothes, a lump bill's pieces); a bill without lines, its piece
+         * count. "" when nothing is counted. Port twin: web piecesOf.
+         */
+        fun piecesOf(o: Order): String {
+            // A by-weight bag whose clothes weren't counted (qty 0) makes any total wrong: show none
+            // rather than a partial count the customer could dispute (code review, 16 Dec).
+            if (o.lines.any { it.kg > 0 && it.qty <= 0 }) return ""
+            val n = if (o.lines.isEmpty()) o.pieces else o.lines.sumOf { maxOf(0, it.qty) }
+            return if (n > 0) n.toString() else ""
+        }
+
+        /** The order's note on one line, for the bill ("" = none). */
+        fun noteOf(o: Order): String = o.note.replace(Regex("\\s+"), " ").trim()
 
         /** ₹ with paise: "₹840.00". */
         private fun exact(rupees: Int): String = Money.paise(rupees * 100L)
@@ -187,7 +222,7 @@ data class BillReceipt(
                 logoId = shop.logoId,
                 taxInvoice = gst.on && gstin.isNotEmpty(),
                 billNo = "Bill #${o.no()}",
-                date = AppDate.plain(o.createdOn),
+                date = AppDate.plain(BillDate.shown(o)),
                 customerName = custName,
                 customerPhone = if (phone.isNotEmpty()) "+91 ${Selectors.fmtPhone(phone)}" else "",
                 customerAddress = customerAddress(shop, custAddress),
@@ -204,7 +239,7 @@ data class BillReceipt(
                 terms = BillDetails.termLines(shop.terms, shop.termsCustom),
                 orderNo = o.no(),
                 customerMobile = phone,
-                createdAt = AppDate.dmy(o.createdOn),
+                createdAt = AppDate.dmy(BillDate.shown(o)),
                 dateLabel = when {
                     o.status == OrderStatus.DELIVERED && o.doneDate.isNotEmpty() -> "Delivered Date"
                     o.deliveryDate.isNotEmpty() -> "Delivery Date"
@@ -217,6 +252,8 @@ data class BillReceipt(
                 subtotalExact = exact(LaundryMath.clothesOf(o)),
                 totalExact = exact(total),
                 khata = khata,
+                pieces = piecesOf(o),
+                note = if (sample) "" else noteOf(o),
             )
         }
     }

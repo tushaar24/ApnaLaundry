@@ -81,6 +81,8 @@ export interface OrderDto {
   gstOn?: boolean; gstPct?: number; gstMode?: string;
   // The owner's note — absent from servers / clients before the note release.
   note?: string;
+  // 1.0.24 — absent from older servers / clients.
+  billDate?: string; khataOnBill?: boolean;
   deleted: boolean; updatedAt: number;
 }
 export interface LedgerDto {
@@ -169,6 +171,7 @@ export function orderToDto(r: OrderRow): OrderDto {
     createdOn: r.createdOn, billSent: r.billSent, pieces: r.pieces,
     linesJson: JSON.stringify(r.lines), serialNo: r.serialNo, exPct: r.exPct, discPct: r.discPct,
     gstOn: r.gstOn, gstPct: r.gstPct, gstMode: r.gstMode, note: r.note,
+    billDate: r.billDate, khataOnBill: r.khataOnBill,
     deleted: r.deleted, updatedAt: r.updatedAt,
   };
 }
@@ -190,6 +193,7 @@ export function orderFromDto(d: OrderDto): OrderRow {
     serialNo: d.serialNo ?? "", exPct: d.exPct ?? 0, discPct: d.discPct ?? 0,
     gstOn: !!d.gstOn, gstPct: gstPctFrom(d.gstPct), gstMode: gstModeFrom(d.gstMode),
     note: d.note ?? "",
+    billDate: d.billDate ?? "", khataOnBill: d.khataOnBill !== false,
     updatedAt: d.updatedAt, deleted: !!d.deleted, dirty: false,
   };
 }

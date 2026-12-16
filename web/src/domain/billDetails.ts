@@ -228,7 +228,7 @@ export function sampleOrder(services: Service[], expressPct: number, nextOrderNo
     express: exAmt > 0, exAmt,
     discount: subtotal >= 100 ? 20 : 0,
     pre: 0, paid: 0, doneAt: "", doneDate: "", createdOn: today, billSent: false, serialNo: "", exPct: expressPct, discPct: 0, pieces: 0,
-    gstOn: false, gstPct: 0, gstMode: "excl", note: "",
+    gstOn: false, gstPct: 0, gstMode: "excl", note: "", billDate: "", khataOnBill: true,
     lines,
   };
 }

@@ -110,6 +110,8 @@ data class OrderEntity(
     @ColumnInfo(defaultValue = "0") val gstPct: Double = 0.0,
     @ColumnInfo(defaultValue = "excl") val gstMode: String = "excl",
     @ColumnInfo(defaultValue = "") val note: String = "", // v9: owner's note
+    @ColumnInfo(defaultValue = "") val billDate: String = "", // v12: "" = createdOn
+    @ColumnInfo(defaultValue = "1") val khataOnBill: Boolean = true, // v12: old baaki / advance on the bill
 )
 
 @Entity(tableName = "ledger")

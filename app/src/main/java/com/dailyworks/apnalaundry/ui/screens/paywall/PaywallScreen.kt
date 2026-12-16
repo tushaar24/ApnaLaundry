@@ -60,12 +60,14 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.i18n
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.ui.components.AppBottomSheet
+import com.dailyworks.apnalaundry.ui.components.NeedHelpLink
 import java.time.LocalDate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.dailyworks.apnalaundry.data.LaundryRepository
 import com.dailyworks.apnalaundry.ui.components.PrimaryButton
 import com.dailyworks.apnalaundry.ui.components.bric
@@ -78,6 +80,9 @@ import org.koin.compose.koinInject
 private const val WAS_MONTHLY = 799
 private const val WAS_ANNUAL = 8999
 
+
+/** The yearly price per month, in whole rupees (as paise): ₹2,299 → ₹192, ₹4,999 → ₹417. Port twin: web paywall.tsx. */
+internal fun yearlyPerMonthPaise(annualPaise: Int): Int = Math.round(annualPaise / 1200.0).toInt() * 100
 
 /** "₹4,999" from paise. */
 internal fun rupees(paise: Int): String {
@@ -180,7 +185,10 @@ fun PaywallScreen(
         onClose()
     }
 
-    val perMonth = ui.annualAmount / 12
+    // Rounded to whole rupees like the video design and the website (this one cut the paise off:
+    // ₹2,299 a year showed "₹191 a month" here and ₹192 there). AAA Kanoujiya read it as a third
+    // monthly price (Vishal's report, 14 Dec 2026), so the line now says it is the yearly plan's.
+    val perMonth = yearlyPerMonthPaise(ui.annualAmount)
     val saveVsMonthly = ui.monthlyAmount * 12 - ui.annualAmount
     val offer = ui.stage != PaywallStage.DONE && ui.stage != PaywallStage.WAITING && !ui.hasActive
 
@@ -193,6 +201,8 @@ fun PaywallScreen(
 
     // The server-set paywall (or the legacy Monthly-only offer) is the dark video design (VideoOffer), navy behind the status bar too.
     val videoOffer = offer && ui.videoDesign
+    // Back from the website's one-time page ("Pay once — no AutoPay"): paid there? Let them through.
+    LifecycleResumeEffect(Unit) { vm.recheckAfterPayOnce(); onPauseOrDispose { } }
     Box(
         Modifier.fillMaxSize()
             .then(if (videoOffer) Modifier.background(Pw.Bg) else Modifier.background(Tokens.Bg))
@@ -222,6 +232,7 @@ fun PaywallScreen(
                 onClose = closeOffer,
                 onPay = { vm.pay(activity) },
                 onSelectPlan = vm::selectPlan,
+                onPayOnce = { vm.openPayOnce(activity, from) },
             )
 
             else -> Column(Modifier.fillMaxSize()) {
@@ -230,14 +241,18 @@ fun PaywallScreen(
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 ) {
-                    // ✕ (hidden on the non-cancellable hard gate)
-                    if (!hardGate) {
-                        Box(
-                            Modifier.padding(top = 6.dp).offset(x = (-12).dp).size(44.dp).tap(onClick = closeOffer),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Filled.Close, tr("Close"), tint = Tokens.Ink, modifier = Modifier.size(24.dp)) }
-                    } else {
-                        Spacer(Modifier.height(20.dp))
+                    // ✕ (hidden on the non-cancellable hard gate) · Need help? (owners stuck here had no way to reach us)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (!hardGate) {
+                            Box(
+                                Modifier.padding(top = 6.dp).offset(x = (-12).dp).size(44.dp).tap(onClick = closeOffer),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.Close, tr("Close"), tint = Tokens.Ink, modifier = Modifier.size(24.dp)) }
+                        } else {
+                            Spacer(Modifier.height(44.dp))
+                        }
+                        Spacer(Modifier.weight(1f))
+                        NeedHelpLink(from = "paywall", color = Tokens.Blue, modifier = Modifier.padding(top = 6.dp).offset(x = 12.dp))
                     }
 
                     copy.tag?.let {
@@ -271,7 +286,7 @@ fun PaywallScreen(
                         selected = annual,
                         onSelect = { vm.selectPlan(PaywallPlan.ANNUAL) },
                         name = tr("Yearly"),
-                        note = tr("Only {amount} a month", "amount" to rupees(perMonth)),
+                        note = tr("Paid once a year · works out to {amount} a month", "amount" to rupees(perMonth)),
                         price = rupees(ui.annualAmount),
                         per = tr("/year"),
                         was = rupees(WAS_ANNUAL * 100),
@@ -332,6 +347,7 @@ fun PaywallScreen(
                         style = fig(12, FontWeight.Normal, Tokens.Muted),
                         textAlign = TextAlign.Center,
                     )
+                    PayOnceLink(Tokens.Blue) { vm.openPayOnce(activity, from) }
                 }
             }
         }
@@ -533,8 +549,8 @@ private fun ActiveView(ui: PaywallUiState, onClose: () -> Unit, onCancel: () -> 
     val sub = ui.status?.subscription
     val yearlyPlan = sub?.plan == "annual"
     val planName = if (yearlyPlan) tr("Yearly") else tr("Monthly")
-    // Cancelled, still inside the period it paid for: say until when; no Cancel.
-    val cancelled = sub?.status == "cancelled"
+    // Cancelled (or AutoPay paused), still inside the period it paid for: say until when; no Cancel.
+    val cancelled = sub?.stopped == true
     val until = if (cancelled) fmtChargeDate(accessUntilIso(sub)) else ""
     Column(Modifier.fillMaxSize()) {
         Box(

@@ -262,10 +262,12 @@ object ReceiptRender {
                 val sub = listOf(l.rate, l.sub).filter { it.isNotBlank() }.joinToString(" · ")
                 if (sub.isNotBlank()) wrapped(sub, sp, maxW = right - itemX, x = itemX, gapAfter = 7 * s) else y += 6 * s
             }
+            if (r.note.isNotBlank()) wrapped("Note: ${r.note}", sp, gapAfter = 3 * s)
             rule(gap = 7 * s)
 
             // totals
             val tl = paint(21f); val tv = paint(21f, medium = true)
+            if (r.pieces.isNotEmpty()) row("Total pieces", r.pieces, tl, tv, gapAfter = 5 * s)
             row("Subtotal", r.subtotal, tl, tv, gapAfter = 5 * s)
             r.extras.forEach { row(it.label, it.value, tl, tv, gapAfter = 5 * s) }
             y += 4 * s
@@ -336,8 +338,10 @@ object ReceiptRender {
                 val under = listOf(qtyRate, l.sub).filter { it.isNotBlank() }.joinToString(" · ")
                 if (under.isNotBlank()) wrapped(under, sp, gapAfter = 3 * s)
             }
+            if (r.note.isNotBlank()) { rule(gap = 4 * s, dashed = true); wrapped("Note: ${r.note}", sp, gapAfter = 3 * s) }
             rule(dashed = false)
             val tl = paint(20f); val tv = paint(20f, strong = true)
+            if (r.pieces.isNotEmpty()) row("Total pieces", r.pieces, tl, tv, gapAfter = 5 * s)
             row("Subtotal", r.subtotalExact.ifEmpty { r.subtotal }, tl, tv, gapAfter = 5 * s)
             r.extras.forEach { row(it.label, it.exact, tl, tv, gapAfter = 5 * s) }
             rule(gap = 5 * s, dashed = false)

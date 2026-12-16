@@ -35,8 +35,8 @@ import org.koin.core.context.GlobalContext
  *    picker, which can't even show an unsaved number). So (owner, 4 Nov 2026)
  *    the number is looked up in the phone's contacts first: saved → picture;
  *    not saved → a wa.me chat link with the message + bill page link, which
- *    opens any number's chat. Without the Contacts permission the picture
- *    route is used as before.
+ *    opens any number's chat. Without the Contacts permission (can't tell)
+ *    the wa.me route is used too (1.0.24; it was the picture before).
  *  - Download: the system share sheet with the PDF (save to Files, or send).
  */
 
@@ -276,10 +276,22 @@ private fun billText(state: LaundryState, o: Order, link: String?): String {
     }
 }
 
-/** Picture when WhatsApp will open the chat for it (saved contact), else text. */
-private suspend fun modeFor(context: Context, phoneDigits: String, contactsAllowed: Boolean): BillSendMode = when {
+/**
+ * Picture only when WhatsApp is known to open the chat for it (the number is saved in this
+ * phone's contacts), else the message + bill link through wa.me, which opens ANY number's chat.
+ * Until 1.0.24 a number that couldn't be looked up (no Contacts permission: half the shops are
+ * never asked, staff phones rarely allow it) went as a picture, and WhatsApp then showed its
+ * "Send to" list, where an unsaved customer can't be found — staff had to save every customer's
+ * number first (Tumbler Dry, SM Dry Cleaners; Vishal's report 14 Dec 2026).
+ */
+private suspend fun modeFor(
+    context: Context, phoneDigits: String, contactsAllowed: Boolean,
+    // When the number can't be looked up: TEXT for a bill (its message carries the bill page link);
+    // a combined bill has no page, so it keeps its picture (code review, 16 Dec).
+    unknown: BillSendMode = BillSendMode.TEXT,
+): BillSendMode = when {
     phoneDigits.length != 10 -> BillSendMode.IMAGE // no usable number: the picture + WhatsApp's picker, as always
-    !contactsAllowed -> BillSendMode.IMAGE // can't look it up: the old behaviour
+    !contactsAllowed -> unknown // can't tell if it's saved
     PhoneContacts.isSaved(context, phoneDigits) -> BillSendMode.IMAGE
     else -> BillSendMode.TEXT
 }
@@ -316,7 +328,7 @@ suspend fun shareBillPdf(context: Context, state: LaundryState, o: Order) {
  */
 suspend fun sendCombinedBillOnWhatsApp(context: Context, state: LaundryState, custId: String, r: CombinedReceipt, contactsAllowed: Boolean = false): BillSendMode {
     val digits = phoneDigits(state, custId)
-    val mode = modeFor(context, digits, contactsAllowed)
+    val mode = modeFor(context, digits, contactsAllowed, unknown = BillSendMode.IMAGE)
     if (mode == BillSendMode.TEXT) {
         // No picture: the message plus one line per order (the combined bill has no web page).
         val text = buildString {

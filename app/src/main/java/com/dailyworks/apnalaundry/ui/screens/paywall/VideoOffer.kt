@@ -49,6 +49,7 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.i18n
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.ui.components.AppBottomSheet
+import com.dailyworks.apnalaundry.ui.components.NeedHelpLink
 import com.dailyworks.apnalaundry.ui.components.bric
 import com.dailyworks.apnalaundry.ui.components.fig
 import com.dailyworks.apnalaundry.ui.components.tap
@@ -103,6 +104,7 @@ internal fun VideoOffer(
     onClose: () -> Unit,
     onPay: () -> Unit,
     onSelectPlan: (PaywallPlan) -> Unit,
+    onPayOnce: () -> Unit,
 ) {
     val activity = LocalContext.current as Activity
     var faq by remember { mutableStateOf(false) }
@@ -138,6 +140,8 @@ internal fun VideoOffer(
                 ) { Text("✕", style = fig(22, FontWeight.Normal, Pw.Text)) }
             }
             Spacer(Modifier.weight(1f))
+            // Owners stuck on the paywall (it may have no ✕) had no way to reach us.
+            NeedHelpLink(from = "paywall", color = Pw.Text)
             Text(
                 tr("FAQs"),
                 style = fig(14, FontWeight.Bold, Pw.Text),
@@ -217,10 +221,10 @@ internal fun VideoOffer(
                     val onClick = if (plans.size > 1) ({ onSelectPlan(p) }) else null
                     if (p == PaywallPlan.ANNUAL) {
                         // ₹4,999 a year ≈ ₹417 a month — the per-month figure makes the yearly price easy to judge.
-                        val perMonth = rupees((ui.annualAmount / 1200.0).roundToInt() * 100)
+                        val perMonth = rupees(yearlyPerMonthPaise(ui.annualAmount))
                         val save = ui.monthlyAmount * 12 - ui.annualAmount
                         PlanCard(
-                            title = tr("Yearly"), sub = tr("Pay once a year · just {amount} a month", "amount" to perMonth),
+                            title = tr("Yearly"), sub = tr("Paid once a year · works out to {amount} a month", "amount" to perMonth),
                             price = rupees(ui.annualAmount), slash = tr("/year"), was = null,
                             // Next to Monthly, say what Yearly saves (only when it does).
                             badge = if (PaywallPlan.MONTHLY in plans && save > 0) tr("SAVE {amount}", "amount" to rupees(save)) else null,
@@ -296,6 +300,8 @@ internal fun VideoOffer(
                     textAlign = TextAlign.Center,
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            PayOnceLink(Pw.Accent, onPayOnce)
         }
     }
 

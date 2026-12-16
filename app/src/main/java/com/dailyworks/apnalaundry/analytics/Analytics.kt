@@ -777,7 +777,7 @@ object Analytics {
         track("Earnings Shops Changed", mapOf("selection" to selection, "shops" to shops))
 
     // ---- support ----
-    /** method: call | whatsapp; from: settings | tour_end. */
+    /** method: call | whatsapp; from: settings | tour_end | paywall | login (the "Need help?" link). */
     fun supportContacted(method: String, from: String) =
         track("Support Contacted", mapOf("method" to method, "from" to from))
 
@@ -891,6 +891,13 @@ object Analytics {
     /** Left a shown paywall without paying. how: close_button | back; seconds: since it was shown. */
     fun paywallClosed(from: String, how: String, seconds: Long) =
         track("Paywall Closed", mapOf("from" to from, "how" to how, "seconds_on_screen" to seconds))
+
+    /**
+     * "Pay once — no AutoPay" on the paywall: opens the website's one-time page (a year at the
+     * yearly price, no UPI AutoPay mandate). from: as Paywall Shown; amount: the yearly price (paise).
+     */
+    fun paywallOneTimeTapped(from: String, amount: Int) =
+        track("Paywall One Time Tapped", mapOf("from" to from, "amount" to amount))
 
     /** The billing check before a paywall failed even after retries (offline); the owner sees "Try again". */
     fun paywallCheckFailed(from: String) = track("Paywall Check Failed", mapOf("from" to from))

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dailyworks.apnalaundry.core.Money
+import com.dailyworks.apnalaundry.core.PhoneInput
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.domain.LaundryState
 import com.dailyworks.apnalaundry.domain.PayMethod
@@ -96,6 +97,7 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
     var pickedPhone by remember { mutableStateOf<String?>(null) }
     var contactsTapped by remember { mutableStateOf(false) }
     var blockedTaps by remember { mutableIntStateOf(0) }
+    var showWhyBlocked by remember { mutableStateOf(false) } // a tap on the greyed Save: say what's missing
     var phoneTrimLogged by remember { mutableStateOf(false) }
     val mode = if (editing) "edit" else "new"
     fun secs() = (System.currentTimeMillis() - openedAt) / 1000
@@ -224,7 +226,8 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
                     phoneTrimLogged = true
                     Analytics.customerPhoneTrimmed(digits.length, when { digits.startsWith("91") -> "91"; digits.startsWith("0") -> "0"; else -> "other" })
                 }
-                phone = digits.take(10)
+                // "+91 98765 43210" / "098765 43210" keep the 10-digit number, not its first 10 digits.
+                phone = PhoneInput.normalize(it, phone)
             }, placeholder = tr("10-digit number"), prefix = "+91", kb = KeyboardType.Phone)
             if (dup != null && editing) {
                 // Editing: the new number is another customer's. Say whose, and Save stays greyed —
@@ -254,10 +257,14 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
                 Field(tr("Old khata from your notebook"), oldBaaki, { fieldEdited("old_khata"); oldBaaki = it.filter { c -> c.isDigit() }.take(6) }, "0", prefix = "₹", kb = KeyboardType.Number,
                     modifier = Modifier.onFocusChanged { if (it.hasFocus) fieldFocused("old_khata") })
             }
+            // Owners tapped the greyed Save with no idea why: after such a tap, the first thing missing shows here.
+            val whyBlocked = if (showWhyBlocked && !valid) saveBlockedReason(missing()) else null
+            if (whyBlocked != null) Text(whyBlocked, style = fig(13, FontWeight.SemiBold, Tokens.OrangeDeep), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             PrimaryButton(
                 if (editing) tr("Save changes") else tr("Save customer"), enabled = valid, height = 56.dp,
                 onDisabledClick = {
                     blockedTaps++
+                    showWhyBlocked = true
                     step("save_blocked_${missing()}")
                     Analytics.customerSaveBlocked(missing(), form.ctx, name.trim().isNotEmpty(), phone.length, address.trim().isNotEmpty())
                 },
@@ -274,6 +281,15 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
             }
         }
     }
+}
+
+/** Why the New customer sheet's Save is greyed, for the owner (reason keys: [CustomerFormSheet]'s missing()). */
+private fun saveBlockedReason(reason: String): String? = when (reason) {
+    "name" -> tr("Enter the customer's name")
+    "phone_empty", "phone_short" -> tr("Enter a valid 10-digit mobile number")
+    "duplicate" -> tr("This number is already saved")
+    "address" -> tr("Add the address for home pickup / delivery")
+    else -> null
 }
 
 /**

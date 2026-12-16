@@ -30,6 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.domain.ClothCount
+import com.dailyworks.apnalaundry.domain.ItemSearch
 import com.dailyworks.apnalaundry.domain.OrderLine
 import com.dailyworks.apnalaundry.domain.PricingMode
 import com.dailyworks.apnalaundry.domain.Service
@@ -204,8 +207,33 @@ fun ClothesEditor(
 
         val cur = services.firstOrNull { it.id == state.selected } ?: return@Column
         if (cur.mode == PricingMode.PIECE) {
+            val priced = cur.items.filter { (it.price ?: 0) > 0 }
+            // A long list (dry cleaning: 40+ clothes) gets a search box (Vishal's report, 14 Dec 2026).
+            // Clothes already on this order stay listed while searching, so a count is never hidden.
+            var itemQuery by rememberSaveable(cur.id) { mutableStateOf("") }
+            val shown = ItemSearch.filter(priced, itemQuery, { it.name }) { state.qtyOf(cur.id, it.name) > 0 }
             Column {
-                cur.items.filter { (it.price ?: 0) > 0 }.forEach { item ->
+                if (priced.size > ItemSearch.SHOW_FROM) {
+                    FieldBox(
+                        value = itemQuery, onValueChange = { itemQuery = it.take(40) },
+                        placeholder = tr("Search clothes in {service}", "service" to cur.name),
+                        height = 48.dp, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        leading = { Icon(Icons.Filled.Search, null, tint = Tokens.Muted, modifier = Modifier.size(20.dp)) },
+                        trailing = if (itemQuery.isNotEmpty()) ({
+                            Icon(
+                                Icons.Filled.Close, tr("Clear search"), tint = Tokens.Muted,
+                                modifier = Modifier.size(20.dp).tap { itemQuery = "" },
+                            )
+                        }) else null,
+                    )
+                    if (shown.isEmpty()) {
+                        Text(
+                            tr("No cloth named “{q}” in {service}", "q" to itemQuery.trim(), "service" to cur.name),
+                            style = fig(14, color = Tokens.Muted), modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
+                }
+                shown.forEach { item ->
                     val base = item.price ?: 0
                     val c = state.qtyOf(cur.id, item.name)
                     ItemRow(

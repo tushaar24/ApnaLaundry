@@ -491,6 +491,7 @@ class ShopViewModel(
         discPct: Int = 0,
         gstOn: Boolean = false, gstPct: Double = 0.0, gstMode: String = "excl",
         note: String = "",
+        khataOnBill: Boolean? = null, // null = keep the order's (edit) / on (new)
         onDone: (LaundryRepository.SaveOrderResult) -> Unit,
     ) = viewModelScope.launch {
         invalidateUndo()
@@ -499,6 +500,7 @@ class ShopViewModel(
                 editId, custId, pickup, delivery, pickupDate, pickupTime24, deliveryDate, deliveryTime24, ddAuto,
                 fee, express, exAmt, discount, lines, quickAmount, quickPieces, serialNo = serialNo,
                 exPct = exPct, discPct = discPct, gstOn = gstOn, gstPct = gstPct, gstMode = gstMode, note = note,
+                khataOnBill = khataOnBill,
             )
         }.getOrElse { if (it is NullPointerException) { publish(CmdResult(tr("Still loading the shop — try again in a moment"))); return@launch } else throw it }
         res.toast?.let { publish(CmdResult(it, res.undo)) }

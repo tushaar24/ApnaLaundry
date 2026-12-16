@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import com.dailyworks.apnalaundry.core.I18n
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.ui.components.LanguageChip
+import com.dailyworks.apnalaundry.ui.components.NeedHelpLink
 import com.dailyworks.apnalaundry.ui.components.LanguagePickerDialog
 import com.dailyworks.apnalaundry.ui.components.applyLanguage
 import androidx.compose.foundation.rememberScrollState
@@ -308,6 +309,8 @@ private fun ColumnScope.OtpStep(ui: AuthUiState, vm: AuthViewModel) {
                     ResendButton(if (ui.loading) tr("Sending…") else tr("Resend OTP"), onClick = { activity?.let(vm::requestOtp) })
                 }
             }
+            // No OTP, or it won't go through: talk to us.
+            NeedHelpLink(from = "login", color = Tokens.Blue)
         }
         Spacer(Modifier.weight(1f).fillMaxWidth().background(Tokens.Bg))
     }

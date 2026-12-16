@@ -156,6 +156,7 @@ fun NewOrderScreen(
     var gstMode by remember { mutableStateOf(state.shop.gstMode) }
     var serialText by remember { mutableStateOf("") } // "" = the order id
     var note by remember { mutableStateOf("") } // owner's note on the order
+    var khataOnBill by remember { mutableStateOf(true) } // old baaki / advance on this bill (1.0.24)
     var serialTouched by remember { mutableStateOf(false) } // owner typed in it
     var quickAmt by remember { mutableStateOf("") }
     var quickPcs by remember { mutableStateOf("") }
@@ -258,6 +259,7 @@ fun NewOrderScreen(
         gstMode = if (o.gstOn) o.gstMode else state.shop.gstMode
         serialText = o.no() // the number it shows today (its serial, else the order id)
         note = o.note
+        khataOnBill = o.khataOnBill
         when {
             o.express && o.exPct > 0 -> { exIsPct = true; exPctText = o.exPct.toString() }
             o.express && o.exAmt > 0 -> { exIsPct = false; exAmtText = o.exAmt.toString() }
@@ -429,7 +431,8 @@ fun NewOrderScreen(
                             val bal = Selectors.balance(state, cust.id)
                             val meta = Selectors.fmtPhone(cust.phone) +
                                 " · ${if (Selectors.orderCount(state, cust) > 0) ordersText(Selectors.orderCount(state, cust)) else tr("New customer")}" +
-                                (if (bal > 0) " · ${tr("{amount} baaki", "amount" to Money.rupees(bal))}" else "")
+                                (if (bal > 0) " · ${tr("{amount} baaki", "amount" to Money.rupees(bal))}" else "") +
+                                (if (bal < 0) " · ${tr("{amount} advance", "amount" to Money.rupees(-bal))}" else "")
                             Text(meta, style = fig(13, color = Tokens.InkSecondary))
                         }
                         if (editId == null) Text(tr("Change"), style = fig(14, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { custId = null; query = "" })
@@ -520,6 +523,7 @@ fun NewOrderScreen(
                     onPickDate = { pickupDate = it },
                     onPickTime = { pickupTime = it },
                 )
+                BillDateHint(pickupDate, editingOrder)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DateRow(
                         label = tr("Delivery"),
@@ -535,7 +539,7 @@ fun NewOrderScreen(
                         cleared -> tr("No delivery date. You can set it later from the ⋯ menu.")
                         manual -> tr("You set this date.")
                         basis != null -> autoDateHint(basis.name, basis.readyInDays ?: 0)
-                        else -> tr("Optional — leave empty if you don't know yet.")
+                        else -> tr("Optional. Set “Ready in” on a service in Rates and this date fills itself.")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(hint, style = fig(13, color = Tokens.Muted), modifier = Modifier.weight(1f))
@@ -648,6 +652,9 @@ fun NewOrderScreen(
                 }
             }
 
+            // ---- old baaki / advance on this bill ----
+            KhataOnBillCard(state, cust?.id, editId, khataOnBill) { khataOnBill = it }
+
             // ---- live bill ----
             if (clothesTotal > 0) {
                 AppCard {
@@ -697,7 +704,7 @@ fun NewOrderScreen(
                     gstOn = gstOn, gstPct = gstPct, gstMode = gstMode,
                     lines = clothes.lines(services), quickAmount = if (showQuickBox) quickAmt.toIntOrNull() ?: 0 else 0,
                     quickPieces = if (showQuickBox) quickPcs.toIntOrNull() ?: 0 else 0,
-                    serialNo = serialText,
+                    serialNo = serialText, khataOnBill = khataOnBill,
                     note = note,
                 ) { result ->
                     saved = true
@@ -1090,3 +1097,64 @@ private fun GstCard(
         }
     }
 }
+
+/**
+ * Under the pickup date: an order entered after the fact (pickup on an earlier day) is billed on
+ * that day (domain/BillDate, A and D Laundry, 14 Dec 2026). Kept out of NewOrderScreen, which is at
+ * ART's method-size limit.
+ */
+@Composable
+private fun BillDateHint(pickupDate: String, editing: com.dailyworks.apnalaundry.domain.Order?) {
+    val madeOn = editing?.createdOn?.ifBlank { null } ?: AppDate.TODAY
+    val billDate = com.dailyworks.apnalaundry.domain.BillDate.of(pickupDate, madeOn)
+    if (billDate.isEmpty()) return
+    Text(
+        tr("The bill will be dated {date}, the pickup day.", "date" to AppDate.plain(billDate)),
+        style = fig(13, FontWeight.SemiBold, Tokens.Blue), modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+/**
+ * Old baaki / advance on this bill (Vishal's report, 14 Dec 2026): a customer with something in
+ * the khata gets a switch — on (the default, as every bill before 1.0.24) the bill adds the old
+ * baaki or takes the advance off "Total to pay"; off, the bill shows this order only. The same
+ * choice is used for View bill, Download, Print and WhatsApp (they all read Order.khataOnBill).
+ * Also shows the advance while billing (Superstar Dry Cleaners). Nothing shows for a customer
+ * with a clear khata.
+ */
+@Composable
+private fun KhataOnBillCard(
+    state: com.dailyworks.apnalaundry.domain.LaundryState, custId: String?, editId: Int?,
+    on: Boolean, onChange: (Boolean) -> Unit,
+) {
+    // A new order starts every customer with the switch on: a choice made for one customer must
+    // not ride along, hidden, to the next one picked (code review, 16 Dec).
+    LaunchedEffect(custId) { if (editId == null && !on) onChange(true) }
+    if (custId == null) return
+    val order = editId?.let { id -> state.orders.firstOrNull { it.id == id } }
+    val previous = com.dailyworks.apnalaundry.domain.BillReceipt.previousKhata(state, custId, order)
+    if (previous == 0) return
+    val owes = previous > 0
+    val amount = Money.rupees(kotlin.math.abs(previous))
+    AppCard {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    if (owes) tr("Old baaki {amount}", "amount" to amount) else tr("Advance with you {amount}", "amount" to amount),
+                    style = fig(15, FontWeight.Bold, if (owes) Tokens.OrangeText else Green),
+                )
+                Text(
+                    when {
+                        owes && on -> tr("Added to “Total to pay” on this bill.")
+                        owes -> tr("Not on this bill. It stays in the khata.")
+                        on -> tr("Taken off “Total to pay” on this bill.")
+                        else -> tr("Not used on this bill. It stays in the khata.")
+                    },
+                    style = fig(13, color = Tokens.Muted),
+                )
+            }
+            com.dailyworks.apnalaundry.ui.sheets.Toggle(on, onColor = if (owes) Tokens.Orange else Green) { onChange(!on) }
+        }
+    }
+}
+
