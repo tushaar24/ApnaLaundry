@@ -31,6 +31,8 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>MyLaundry connects to your Bluetooth receipt printer to print bills and tags.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MyLaundry uses the microphone so you can ask the assistant by voice.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

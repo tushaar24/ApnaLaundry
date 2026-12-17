@@ -14,7 +14,7 @@ fun main() {
     // MYLAUNDRY_DEMO=1: a signed-in sample shop on this computer only (no server), to look at the screens.
     if (System.getenv("MYLAUNDRY_DEMO") == "1") kotlinx.coroutines.runBlocking {
         appGraph.repo.ensureSeeded("9000000000")
-        appGraph.prefs.edit { it.copy(loggedIn = true, setupDone = true, userPhone = "9000000000", language = "en") }
+        appGraph.prefs.edit { it.copy(loggedIn = true, setupDone = true, userPhone = "9000000000", language = "en", assistantOn = true) }
     }
     runApp()
 }

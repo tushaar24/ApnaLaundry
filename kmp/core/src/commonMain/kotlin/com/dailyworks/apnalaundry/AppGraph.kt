@@ -35,6 +35,8 @@ class AppGraph(
     val repo = LaundryRepository(store)
     val sync = SyncManager(prefs, syncApi, store)
     val auth = AuthRepository(authApi, prefs, sync, repo)
+    /** The assistant ("Ask") over /api/laundry/assistant. */
+    val assistantApi = com.dailyworks.apnalaundry.data.assistant.AssistantApi(client, tokens, prefs)
 
     private val _syncing = MutableStateFlow(false)
     /** A sync is running (the Home header shows it). */

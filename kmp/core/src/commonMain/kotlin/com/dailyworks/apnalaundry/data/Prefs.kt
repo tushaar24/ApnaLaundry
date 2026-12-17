@@ -44,6 +44,11 @@ data class PrefsData(
     val tourOrder: Int? = null,
     val guideNewShop: Boolean = false,
     val firstOrderPaywallShown: Boolean = false,
+    // ---- the assistant ("Ask") ----
+    /** On for this shop, as the server last said (GET /assistant/config); unset = off. */
+    val assistantOn: Boolean = false,
+    /** Read Ask's answers aloud (kept on logout, like Android). */
+    val assistantSpeak: Boolean = true,
 )
 
 /** Orders a shop can have without a plan, unless the server says more (same as Android). */
@@ -79,7 +84,10 @@ class Prefs(private val fileName: String? = "prefs.json") {
     val billContactsAsk: Flow<String?> = flowOf(null)
     val staffEnabled: Flow<Boolean> = flowOf(false)
     val leadsEnabled: Flow<Boolean> = flowOf(false)
-    val assistantOn: Flow<Boolean> = flowOf(false)
+    val assistantOn: Flow<Boolean> get() = field { it.assistantOn }
+    val assistantSpeak: Flow<Boolean> get() = field { it.assistantSpeak }
+    suspend fun setAssistantOn(v: Boolean) = edit { it.copy(assistantOn = v) }
+    suspend fun setAssistantSpeak(v: Boolean) = edit { it.copy(assistantSpeak = v) }
     val shopDownloadPending: Flow<Boolean> = flowOf(false)
     val paywallGroup: Flow<String?> = flowOf(null)
     val paywallCheckPending: Flow<Boolean> = flowOf(false)
@@ -105,7 +113,7 @@ class Prefs(private val fileName: String? = "prefs.json") {
     fun resetSyncState() = edit { it.copy(syncCheckpoint = 0, syncSeq = 0, fullPullDone = false) }
 
     /** Logout: everything but this phone's own settings (language, device id). */
-    fun logoutAndReset() = edit { PrefsData(language = it.language, deviceId = it.deviceId) }
+    fun logoutAndReset() = edit { PrefsData(language = it.language, deviceId = it.deviceId, assistantSpeak = it.assistantSpeak) }
 
     private fun load(): PrefsData {
         val name = fileName ?: return PrefsData()

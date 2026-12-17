@@ -35,10 +35,14 @@ Requests carry `x-laundry-client: ios`.
 - Printing bills and laundry tags on a Bluetooth thermal printer (58 / 80 mm, ESC/POS raster) over
   Bluetooth LE (`shared/.../print/`): iPhones can't use classic Bluetooth serial, so the printer
   must also speak BLE. Not yet tried on a real printer.
+- The assistant ("Ask"), shown where the server turns it on (`GET /assistant/config`, saved in
+  Prefs): the Android screen, cards and on-phone tools (`core/.../ui/screens/assistant/AssistantTools.kt`).
+  Voice notes are recorded with AVAudioRecorder as AAC .m4a, 16 kHz mono (the same as Android);
+  needs `NSMicrophoneUsageDescription`. Answers aren't read aloud yet (TourVoice is a stub).
 
 Not yet on iOS: buying a plan (needs Apple In-App Purchase — over the free orders the app says
 "Plan needed"; a plan bought on Android / the website works), staff logins, multiple shops,
-bill picture / PDF, the assistant, leads, push notifications, analytics SDKs.
+bill picture / PDF, leads, push notifications, analytics SDKs.
 
 ## Build and test in the cloud (no Mac)
 
