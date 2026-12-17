@@ -1,12 +1,8 @@
 package com.dailyworks.apnalaundry.ui.screens.login
 
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
-import com.dailyworks.apnalaundry.push.AskNotificationPermission
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,7 +48,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,10 +63,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import com.dailyworks.apnalaundry.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import org.jetbrains.compose.resources.painterResource
+import com.dailyworks.apnalaundry.resources.Res
+import com.dailyworks.apnalaundry.resources.ic_login_back
+import com.dailyworks.apnalaundry.resources.ic_login_drop
+import com.dailyworks.apnalaundry.resources.login_hero
+import com.dailyworks.apnalaundry.resources.login_otp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -91,15 +90,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dailyworks.apnalaundry.R
 import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.ui.components.bric
 import com.dailyworks.apnalaundry.ui.components.fig
 import com.dailyworks.apnalaundry.ui.components.tap
 import com.dailyworks.apnalaundry.ui.theme.Tokens
-import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 private const val OTP_LEN = 6
 private const val SITE = "https://mylaundry.work"
@@ -107,32 +104,23 @@ private const val SITE = "https://mylaundry.work"
 /** Ad end-card look: blue hero on top, cream sheet with the form at the bottom. */
 @Composable
 fun LoginScreen(onLoggedIn: () -> Unit, vm: AuthViewModel = koinViewModel()) {
+    // One AuthViewModel for the app on iOS: a login finished before a logout starts over.
+    remember(vm) { vm.resetIfDone() }
     val ui by vm.ui.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { Analytics.screen("login") }
     LaunchedEffect(ui.done) { if (ui.done) onLoggedIn() }
-    LightStatusBarIcons()
     BackHandler(enabled = ui.step == AuthUiState.Step.OTP, onBack = vm::backToPhone)
 
-    // First open: the notification permission (Android 13+), then Google's
-    // number picker — one after the other, never both on screen. Kept at this
-    // level so "Change number" (back from the OTP step) doesn't ask again.
-    // Before all that, every open starts with the language dialog (owner, 2026-10-25).
+    // iOS: no notification permission ask and no SIM number picker here (Android asks
+    // both on first open). Every open starts with the language dialog (owner, 2026-10-25).
     // The very first one can't be skipped; later ones show the current language and
     // close on back. Picking redraws the screen in it — saveable, so it doesn't come
     // back after that. The chip at the top right opens it again.
     val context = LocalContext.current
-    val firstPick = remember { !I18n.chosen(context) }
+    val firstPick = remember { !com.dailyworks.apnalaundry.platform.Languages.chosen() }
     var pickLanguage by rememberSaveable { mutableStateOf(true) }
     var changeLanguage by remember { mutableStateOf(false) }
-    val phoneHint = rememberPhoneHint(vm::onPhone)
-    var askedOnOpen by rememberSaveable { mutableStateOf(false) }
-    if (!askedOnOpen && !pickLanguage) {
-        AskNotificationPermission(where = "login", onDone = {
-            askedOnOpen = true
-            if (vm.ui.value.phone.isEmpty()) phoneHint()
-        })
-    }
 
     Column(Modifier.fillMaxSize().background(Tokens.Blue).imePadding()) {
         // The language chip, top right (owner, 2026-10-25).
@@ -179,7 +167,7 @@ private fun ColumnScope.PhoneStep(ui: AuthUiState, vm: AuthViewModel) {
     // (hidden when it would be a sliver), and on short heights the ticks, then
     // the headline, then the whole hero drop out.
     val fs = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val imeUp = WindowInsets.isImeVisible
+    val imeUp = imeVisible()
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         val h = maxHeight
         val compact = h < 720.dp * fs
@@ -193,7 +181,7 @@ private fun ColumnScope.PhoneStep(ui: AuthUiState, vm: AuthViewModel) {
                     ) {
                         if (maxHeight >= 72.dp) {
                             Image(
-                                painterResource(R.drawable.login_hero),
+                                painterResource(Res.drawable.login_hero),
                                 contentDescription = tr("Ironed shirts on a rail, a stack of folded clothes and a phone showing a sent bill"),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.widthIn(max = 342.dp).fillMaxSize(),
@@ -221,8 +209,7 @@ private fun ColumnScope.PhoneStep(ui: AuthUiState, vm: AuthViewModel) {
 
 @Composable
 private fun PhoneSheet(ui: AuthUiState, vm: AuthViewModel) {
-    val activity = LocalContext.current.findActivity()
-    val send = { activity?.let(vm::requestOtp); Unit }
+    val send = { vm.requestOtp() }
     Sheet(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("Mobile number"), style = fig(14, FontWeight.SemiBold))
@@ -244,10 +231,9 @@ private fun PhoneSheet(ui: AuthUiState, vm: AuthViewModel) {
 private fun ColumnScope.OtpStep(ui: AuthUiState, vm: AuthViewModel) {
     // Short screens drop the art and tighten the hero so the boxes stay in view
     // (Continue is pinned above the keyboard either way).
-    val compact = WindowInsets.isImeVisible ||
-        LocalConfiguration.current.screenHeightDp < 720 * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val activity = LocalContext.current.findActivity()
-    if (ui.smsSends > 0) SmsOtpConsent(key = ui.smsSends, onCode = vm::onOtpAutofilled)
+    val density = LocalDensity.current
+    val screenH = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val compact = imeVisible() || screenH < 720.dp * density.fontScale.coerceAtLeast(1f)
     FullHeightScroll {
         Hero(bottom = if (compact) 20 else 28, compact = compact) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -258,13 +244,13 @@ private fun ColumnScope.OtpStep(ui: AuthUiState, vm: AuthViewModel) {
                         .tap(onClick = vm::backToPhone),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(R.drawable.ic_login_back), tr("Back"), tint = Tokens.OnDark, modifier = Modifier.size(22.dp))
+                    Icon(painterResource(Res.drawable.ic_login_back), tr("Back"), tint = Tokens.OnDark, modifier = Modifier.size(22.dp))
                 }
                 BrandPill(small = true)
             }
             if (!compact) {
                 Image(
-                    painterResource(R.drawable.login_otp),
+                    painterResource(Res.drawable.login_otp),
                     contentDescription = tr("An OTP arriving on a phone by SMS"),
                     modifier = Modifier.size(200.dp, 140.dp),
                 )
@@ -306,7 +292,7 @@ private fun ColumnScope.OtpStep(ui: AuthUiState, vm: AuthViewModel) {
                     Text(tr("Didn't get the OTP? You can resend in {n} sec", "n" to ui.resendInSecs), style = fig(14, color = Tokens.Muted))
                 } else {
                     Text(tr("Didn't get the OTP?"), style = fig(14, FontWeight.SemiBold, Tokens.InkSecondary))
-                    ResendButton(if (ui.loading) tr("Sending…") else tr("Resend OTP"), onClick = { activity?.let(vm::requestOtp) })
+                    ResendButton(if (ui.loading) tr("Sending…") else tr("Resend OTP"), onClick = { vm.requestOtp() })
                 }
             }
             // No OTP, or it won't go through: talk to us.
@@ -450,7 +436,7 @@ private fun BrandPill(small: Boolean = false) {
             Modifier.size(if (small) 30.dp else 34.dp).background(Tokens.Blue, RoundedCornerShape(if (small) 9.dp else 10.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_login_drop), null, tint = Tokens.OnDark, modifier = Modifier.size(if (small) 16.dp else 20.dp))
+            Icon(painterResource(Res.drawable.ic_login_drop), null, tint = Tokens.OnDark, modifier = Modifier.size(if (small) 16.dp else 20.dp))
         }
         Text(
             buildAnnotatedString {
@@ -574,22 +560,6 @@ private fun OtpStatus(ui: AuthUiState) {
     }
 }
 
-/** White status-bar icons while the blue hero sits under them; restored on leave. */
+/** The keyboard is up (WindowInsets.isImeVisible is Android-only). */
 @Composable
-private fun LightStatusBarIcons() {
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    DisposableEffect(view) {
-        val window = view.context.findActivity()?.window ?: return@DisposableEffect onDispose {}
-        val controller = WindowCompat.getInsetsController(window, view)
-        val prev = controller.isAppearanceLightStatusBars
-        controller.isAppearanceLightStatusBars = false
-        onDispose { controller.isAppearanceLightStatusBars = prev }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
+private fun imeVisible(): Boolean = WindowInsets.ime.getBottom(LocalDensity.current) > 0

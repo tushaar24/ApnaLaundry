@@ -14,7 +14,15 @@ data class BillingSubscriptionDto(
     val rawStatus: String? = null,
     val currentEnd: String? = null,
     val chargeAt: String? = null,
+    /** "annual" | "monthly" (Settings shows which plan). */
+    val plan: String? = null,
+    val trialAmount: Int = 0,
+    val paidCount: Int = 0,
 ) {
+    /** The day a cancelled plan stops working (Android's accessUntil). */
+    val accessUntil: String?
+        get() = if (trialAmount > 0 && paidCount == 0) chargeAt ?: currentEnd else currentEnd ?: chargeAt
+
     val stopped: Boolean
         get() = status == "cancelled" || status == "paused" || rawStatus == "cancelled" || rawStatus == "paused"
 }
