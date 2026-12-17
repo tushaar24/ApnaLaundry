@@ -8,6 +8,9 @@ import com.dailyworks.apnalaundry.core.Platform
  * Screens keep `val context = LocalContext.current` and pass it on, as on Android; the calls
  * go to [Platform]. Import `com.dailyworks.apnalaundry.platform.Context` / `LocalContext`.
  */
+// Not exported to Swift: its name would hide SwiftUI's `Context` in iosApp.
+@OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
+@kotlin.native.HiddenFromObjC
 object Context {
     fun openUrl(url: String): Boolean = Platform.openUrl(url)
     fun dial(phone: String) { Platform.openUrl("tel:$phone") }
