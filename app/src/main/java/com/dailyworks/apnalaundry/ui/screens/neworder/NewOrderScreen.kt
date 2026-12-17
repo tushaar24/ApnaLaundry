@@ -194,7 +194,8 @@ fun NewOrderScreen(
     val tourOn = tour == TourStage.ORDER && editId == null
     // The shop still has the rates it started with: the guide points at "Edit services" first.
     val sampleRates = remember(state.services) { com.dailyworks.apnalaundry.domain.SeedData.ratesUnchanged(state.services) }
-    var tourStep by rememberSaveable { mutableIntStateOf(TOUR_CUSTOMER) }
+    val tourStepState = rememberSaveable { mutableIntStateOf(TOUR_CUSTOMER) }
+    var tourStep by tourStepState
     val targets = rememberSpotlightTargets()
     val tourScroll = remember { List(TOUR_SAVE) { BringIntoViewRequester() } }
 
@@ -301,10 +302,8 @@ fun NewOrderScreen(
     val exPct = exPctText.toIntOrNull() ?: 0
     val discPct = if (discOn && discIsPct) minOf(100, discountText.toIntOrNull() ?: 0) else 0
 
-    val quickAmount = if (showQuickBox) quickAmt.toIntOrNull() ?: 0 else 0
-    val clothesTotal = clothes.total(services) + quickAmount
-    val exAuto = LaundryMath.expressAuto(clothesTotal, exPct)
-    val exAmt = if (express) (if (exIsPct) exAuto else exAmtText.toIntOrNull() ?: 0) else 0
+    val clothesTotal = clothes.total(services) + (if (showQuickBox) quickAmt.toIntOrNull() ?: 0 else 0)
+    val exAmt = if (express) (if (exIsPct) LaundryMath.expressAuto(clothesTotal, exPct) else exAmtText.toIntOrNull() ?: 0) else 0
     val fee = if (anyHome) feeText.toIntOrNull() ?: 0 else 0
     // A new order's serial starts as the last serial + 1 (and keeps following
     // it while orders load) until the owner types in the field.
@@ -330,18 +329,7 @@ fun NewOrderScreen(
     }
 
     // delivery date resolution
-    val usedWithTat = services.filter { s ->
-        s.readyInDays != null && (
-            (s.mode == PricingMode.WEIGHT && (clothes.weight[s.id]?.toDoubleOrNull() ?: 0.0) > 0) ||
-                (s.mode == PricingMode.PIECE && (clothes.qty[s.id]?.values?.any { it > 0 } == true))
-            )
-    }
-    val basis = usedWithTat.maxByOrNull { it.readyInDays ?: 0 }
-    val autoDrop = basis?.let { AppDate.add(pickupDate, it.readyInDays ?: 0) } ?: ""
-    val cleared = nDD == "none"
-    val manual = !cleared && nDD.isNotBlank() && nDD >= pickupDate
-    val dropIso = if (cleared) "" else if (manual) nDD else autoDrop
-    val ddAuto = !cleared && !manual && autoDrop.isNotBlank()
+    val dd = DropDate.of(services, clothes, pickupDate, nDD)
 
     // A new order needs at least one service (or a quick-bill amount). Edits of older
     // orders saved empty ("count the clothes later") still go through.
@@ -358,8 +346,6 @@ fun NewOrderScreen(
     // Leaving without saving (back, or Home from a notification) → "New Order Abandoned".
     // Not fired on a rotation / theme change (the screen comes straight back), nor if the
     // app is killed from the background (nothing is disposed then).
-    val pieces = clothes.qty.values.sumOf { it.values.sum() } + (if (showQuickBox) quickPcs.toIntOrNull() ?: 0 else 0)
-    val kg = clothes.weight.values.sumOf { it.toDoubleOrNull() ?: 0.0 }
     val abandon by rememberUpdatedState {
         val stage = when {
             cust == null -> "customer"
@@ -369,7 +355,9 @@ fun NewOrderScreen(
         Analytics.newOrderAbandoned(
             entryPoint = entryPoint, isEdit = editId != null, stage = stage,
             customerSet = cust != null, customerAdded = custAdded, customerFormOpened = custFormOpened,
-            clothesAdded = !empty, pieces = pieces, kg = kg, total = grand,
+            clothesAdded = !empty,
+            pieces = clothes.qty.values.sumOf { it.values.sum() } + (if (showQuickBox) quickPcs.toIntOrNull() ?: 0 else 0),
+            kg = clothes.weight.values.sumOf { it.toDoubleOrNull() ?: 0.0 }, total = grand,
             seconds = (System.currentTimeMillis() - openedAt) / 1000,
             customerSheetOpens = custSheetOpens, saveBlockedTaps = saveBlockedTaps,
             addressNeeded = anyHome && cust != null && cust.address.isBlank(), addressSheetOpened = addressSheetOpened,
@@ -418,68 +406,20 @@ fun NewOrderScreen(
             // ---- customer ----
             Column(Modifier.tourTarget(targets, tourScroll, TOUR_CUSTOMER), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(tr("Customer"))
-                if (cust != null) {
-                    Row(
-                        Modifier.fillMaxWidth().rounded(14.dp).background(Tokens.BlueLight)
-                            .border(1.5.dp, Tokens.Blue, RoundedCornerShape(14.dp)).padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Avatar(Selectors.initials(cust.name))
-                        Column(Modifier.weight(1f)) {
-                            Text(cust.name, style = fig(16, FontWeight.Bold))
-                            val bal = Selectors.balance(state, cust.id)
-                            val meta = Selectors.fmtPhone(cust.phone) +
-                                " · ${if (Selectors.orderCount(state, cust) > 0) ordersText(Selectors.orderCount(state, cust)) else tr("New customer")}" +
-                                (if (bal > 0) " · ${tr("{amount} baaki", "amount" to Money.rupees(bal))}" else "") +
-                                (if (bal < 0) " · ${tr("{amount} advance", "amount" to Money.rupees(-bal))}" else "")
-                            Text(meta, style = fig(13, color = Tokens.InkSecondary))
-                        }
-                        if (editId == null) Text(tr("Change"), style = fig(14, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { custId = null; query = "" })
-                    }
-                } else {
-                    val q = query.trim()
-                    val qd = q.filter { it.isDigit() }
-                    val results = if (q.isEmpty()) state.customers.sortedBy { it.agoRank }.take(3)
-                    else state.customers.filter { it.name.contains(q, true) || (qd.length >= 3 && it.phone.contains(qd)) }.take(4)
-                    Column(Modifier.fillMaxWidth().rounded(14.dp).background(Tokens.Card).border(2.dp, Tokens.Blue, RoundedCornerShape(14.dp))) {
-                        FieldBox(query, {
-                            if (!searchLogged && it.isNotBlank()) { searchLogged = true; Analytics.customerSearchUsed() }
-                            query = it
-                        }, placeholder = tr("Search name or phone number"), height = 52.dp, borderColor = Color.Transparent, borderWidth = 0.dp)
-                        if (q.isEmpty()) SectionLabel(tr("Recent customers"), Modifier.padding(start = 14.dp, top = 6.dp))
-                        results.forEach { r ->
-                            Row(Modifier.fillMaxWidth().tap {
-                                Analytics.customerSelected(if (q.isEmpty()) "recent" else "search", q.length)
-                                custId = r.id; query = ""
-                                if (noAddress && anyHome && r.address.isBlank()) askAddress(r.id, "customer_picked")
-                            }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Avatar(Selectors.initials(r.name), small = true)
-                                Column(Modifier.weight(1f)) {
-                                    Text(r.name, style = fig(15, FontWeight.Bold))
-                                    Text(Selectors.fmtPhone(r.phone), style = fig(13, color = Tokens.Muted))
-                                }
-                                Text(if (Selectors.orderCount(state, r) > 0) ordersText(Selectors.orderCount(state, r)) else tr("New"), style = fig(12, color = Tokens.Muted))
-                            }
-                        }
-                        Box(Modifier.padding(10.dp)) {
-                            val label = if (q.isEmpty()) tr("Add new customer") else tr("Add “{name}” as new customer", "name" to q)
-                            Box(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp).rounded(12.dp).border(1.5.dp, Tokens.Blue, RoundedCornerShape(12.dp))
-                                    .tap {
-                                        val isPhone = q.isNotEmpty() && q.all { it.isDigit() || it == ' ' || it == '+' }
-                                        openCustomerForm(
-                                            trigger = if (q.isEmpty()) "add_button" else "add_with_query",
-                                            prefillName = if (isPhone) "" else q,
-                                            prefillPhone = if (isPhone) qd.takeLast(10) else "",
-                                        )
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) { Text(label, style = fig(15, FontWeight.Bold, Tokens.Blue), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                        }
-                    }
-                }
+                CustomerPicker(
+                    state = state, cust = cust, canChange = editId == null, query = query,
+                    onQuery = {
+                        if (!searchLogged && it.isNotBlank()) { searchLogged = true; Analytics.customerSearchUsed() }
+                        query = it
+                    },
+                    onClear = { custId = null; query = "" },
+                    onPick = { r, q ->
+                        Analytics.customerSelected(if (q.isEmpty()) "recent" else "search", q.length)
+                        custId = r.id; query = ""
+                        if (noAddress && anyHome && r.address.isBlank()) askAddress(r.id, "customer_picked")
+                    },
+                    onAdd = { trigger, name, phone -> openCustomerForm(trigger = trigger, prefillName = name, prefillPhone = phone) },
+                )
             }
 
             // ---- pickup / delivery ----
@@ -492,61 +432,25 @@ fun NewOrderScreen(
                 RouteChoice(tr("Pickup"), pickup, tr("At shop"), tr("From home")) { if (it != pickup) { pickup = it; routeChanged("pickup", it) } }
                 RouteChoice(tr("Delivery"), delivery, tr("At shop"), tr("To home")) { if (it != delivery) { delivery = it; routeChanged("delivery", it) } }
                 if (anyHome) {
-                    AppCard {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(tr("Address"), style = fig(13, FontWeight.Bold, Tokens.InkSecondary))
-                                    Text(cust?.address?.ifBlank { tr("No address saved yet") } ?: tr("Choose a customer first"), style = fig(14, color = if (cust?.address?.isNotBlank() == true) Tokens.InkSecondary else Tokens.OrangeText))
-                                }
-                                if (cust != null) Text(if (cust.address.isNotBlank()) tr("Change") else tr("Add"), style = fig(14, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap {
-                                    if (noAddress) askAddress(cust.id, "address_card")
-                                    else active = ActiveSheet.CustomerForm(editId = cust.id, ctx = "order", needAddress = true, trigger = "address_card", onSaved = { custId = it })
-                                })
-                            }
-                            FieldBox(feeText, { feeText = it.filter { c -> c.isDigit() }.take(4) }, prefix = "₹", placeholder = tr("Pickup / delivery charge (optional)"), height = 48.dp, keyboardType = KeyboardType.Number)
-                        }
-                    }
+                    AddressCard(
+                        cust = cust, feeText = feeText,
+                        onFee = { feeText = it.filter { c -> c.isDigit() }.take(4) },
+                        onAddress = { c ->
+                            if (noAddress) askAddress(c.id, "address_card")
+                            else active = ActiveSheet.CustomerForm(editId = c.id, ctx = "order", needAddress = true, trigger = "address_card", onSaved = { custId = it })
+                        },
+                    )
                 }
             }
 
             // ---- dates ----
             Column(Modifier.tourTarget(targets, tourScroll, TOUR_DATES), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DateRow(
-                    label = tr("Pickup"),
-                    seedIso = pickupDate,
-                    dateText = AppDate.short(pickupDate),
-                    dateIsSet = true,
-                    dateEditIcon = true,
-                    minIso = null, // past pickups allowed (orders entered after the fact)
-                    time24 = pickupTime,
-                    onPickDate = { pickupDate = it },
-                    onPickTime = { pickupTime = it },
+                DatesSection(
+                    pickupDate = pickupDate, pickupTime = pickupTime, deliveryTime = deliveryTime,
+                    dropIso = dd.dropIso, cleared = dd.cleared, manual = dd.manual, basis = dd.basis, editingOrder = editingOrder,
+                    onPickupDate = { pickupDate = it }, onPickupTime = { pickupTime = it },
+                    onDeliveryDate = { nDD = it }, onDeliveryTime = { deliveryTime = it },
                 )
-                BillDateHint(pickupDate, editingOrder)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DateRow(
-                        label = tr("Delivery"),
-                        seedIso = if (dropIso.isNotBlank()) dropIso else AppDate.add(pickupDate, 1),
-                        dateText = if (dropIso.isNotBlank()) AppDate.short(dropIso) else tr("Add date (optional)"),
-                        dateIsSet = dropIso.isNotBlank(),
-                        minIso = pickupDate,
-                        time24 = deliveryTime,
-                        onPickDate = { nDD = it },
-                        onPickTime = { deliveryTime = it },
-                    )
-                    val hint = when {
-                        cleared -> tr("No delivery date. You can set it later from the ⋯ menu.")
-                        manual -> tr("You set this date.")
-                        basis != null -> autoDateHint(basis.name, basis.readyInDays ?: 0)
-                        else -> tr("Optional. Set “Ready in” on a service in Rates and this date fills itself.")
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(hint, style = fig(13, color = Tokens.Muted), modifier = Modifier.weight(1f))
-                        if (dropIso.isNotBlank()) Text(tr("Remove date"), style = fig(13, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { nDD = "none" })
-                        else if (cleared) Text(tr("Use automatic"), style = fig(13, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { nDD = "" })
-                    }
-                }
             }
 
             // ---- clothes ----
@@ -580,102 +484,39 @@ fun NewOrderScreen(
                 })
                 }
                 if (showQuickBox) {
-                    AppCard {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr("Quick bill"), style = fig(15, FontWeight.Bold), modifier = Modifier.weight(1f))
-                                Text(tr("Remove"), style = fig(13, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { showQuickBox = false; quickAmt = ""; quickPcs = "" })
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FieldBox(quickAmt, { quickAmt = it.filter { c -> c.isDigit() }.take(6) }, prefix = "₹", placeholder = tr("Amount"), modifier = Modifier.weight(1f), height = 48.dp, keyboardType = KeyboardType.Number)
-                                FieldBox(quickPcs, { quickPcs = it.filter { c -> c.isDigit() }.take(3) }, placeholder = tr("Pieces"), modifier = Modifier.weight(1f), height = 48.dp, keyboardType = KeyboardType.Number)
-                            }
-                        }
-                    }
+                    QuickBillBox(
+                        quickAmt, quickPcs,
+                        onAmt = { quickAmt = it.filter { c -> c.isDigit() }.take(6) },
+                        onPcs = { quickPcs = it.filter { c -> c.isDigit() }.take(3) },
+                        onRemove = { showQuickBox = false; quickAmt = ""; quickPcs = "" },
+                    )
                 }
             }
 
             // ---- extras ----
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SectionLabel(tr("Extras"))
-                ExtraCard(
-                    title = tr("Express order"), sub = tr("Washed first · charge extra"), accent = Tokens.Orange, titleColor = Tokens.OrangeText,
-                    on = express, onToggle = { express = !express },
-                    isPct = exIsPct, onMode = { exIsPct = it },
-                    value = if (exIsPct) exPctText else exAmtText,
-                    onChange = { if (exIsPct) exPctText = it else exAmtText = it },
-                    effect = when {
-                        exAmt > 0 -> tr("Adds {amount} to the bill", "amount" to Money.rupees(exAmt))
-                        exIsPct && clothesTotal == 0 -> tr("Worked out from the clothes once they're counted")
-                        else -> tr("Type the express charge")
-                    },
-                )
-                ExtraCard(
-                    title = tr("Discount"), sub = tr("Take money off this bill"), accent = Green, titleColor = Green,
-                    on = discOn, onToggle = { discOn = !discOn; discountText = "" },
-                    isPct = discIsPct, onMode = { discIsPct = it; discountText = "" },
-                    value = discountText, onChange = { discountText = it },
-                    effect = when {
-                        discount > 0 -> tr("Takes {amount} off the bill", "amount" to Money.rupees(discount))
-                        discIsPct && clothesTotal == 0 -> tr("Worked out from the clothes once they're counted")
-                        else -> tr("Type the discount")
-                    },
-                )
-                GstCard(
-                    on = gstOn, onToggle = { changeGst(on = !gstOn) },
-                    mode = gstMode, onMode = { changeGst(mode = it) },
-                    pctText = gstPctText, onPct = { changeGst(pctText = it) },
-                    hint = Gst.hint(gstOn, gstPct, gstMode),
-                    noGstin = gstOn && !BillDetails.isGstinValid(state.shop.gstin),
-                    footnote = if (editId != null) tr("Changes here apply to this order only.") else tr("Saved for your next orders. You can change it on any order."),
-                )
-            }
+            ExtrasSection(
+                express = express, onExpress = { express = !express },
+                exIsPct = exIsPct, onExMode = { exIsPct = it },
+                exValue = if (exIsPct) exPctText else exAmtText,
+                onExValue = { if (exIsPct) exPctText = it else exAmtText = it },
+                exAmt = exAmt, clothesTotal = clothesTotal,
+                discOn = discOn, onDisc = { discOn = !discOn; discountText = "" },
+                discIsPct = discIsPct, onDiscMode = { discIsPct = it; discountText = "" },
+                discountText = discountText, onDiscountText = { discountText = it }, discount = discount,
+                gstOn = gstOn, gstMode = gstMode, gstPctText = gstPctText, gstPct = gstPct,
+                onGst = { on, pct, mode -> changeGst(on, pct, mode) },
+                noGstin = gstOn && !BillDetails.isGstinValid(state.shop.gstin),
+                editing = editId != null,
+            )
 
             // ---- note ----
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel(tr("Note"))
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = 72.dp).rounded(12.dp).background(Tokens.Card)
-                        .border(1.5.dp, Tokens.FieldBorder, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    if (note.isEmpty()) Text(tr("Optional — e.g. Starch the shirts, stain on the collar"), style = fig(16, color = Tokens.Faint))
-                    androidx.compose.foundation.text.BasicTextField(
-                        value = note,
-                        onValueChange = { note = it.take(500) },
-                        textStyle = fig(16, FontWeight.SemiBold),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Tokens.Blue),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+            NoteField(note) { note = it.take(500) }
 
             // ---- old baaki / advance on this bill ----
             KhataOnBillCard(state, cust?.id, editId, khataOnBill) { khataOnBill = it }
 
             // ---- live bill ----
-            if (clothesTotal > 0) {
-                AppCard {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        BillLine(tr("Clothes"), Money.rupees(clothesTotal))
-                        if (exAmt > 0) BillLine(tr("Express"), "+ ${Money.rupees(exAmt)}")
-                        if (fee > 0) BillLine(tr("Pickup / delivery"), "+ ${Money.rupees(fee)}")
-                        if (discount > 0) BillLine(tr("Discount"), "− ${Money.rupees(discount)}", Tokens.OrangeText)
-                        if (gst.on && gst.mode == Gst.EXCL) {
-                            BillLine(Gst.rowLabel(gst), Gst.rowValue(gst))
-                            if (gst.roundOffPaise != 0L) BillLine(tr("Round off"), Gst.roundOffValue(gst))
-                        }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Divider))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(tr("Total"), style = fig(16, FontWeight.Bold))
-                            Text(Money.rupees(grand), style = bric(22, FontWeight.Bold))
-                        }
-                        if (gst.on && gst.mode == Gst.INCL) Text(Gst.inclusiveLine(gst), style = fig(12, color = Tokens.Muted))
-                    }
-                }
-            }
+            if (clothesTotal > 0) LiveBill(clothesTotal, exAmt, fee, discount, gst, grand)
             Spacer(Modifier.height(4.dp))
         }
 
@@ -698,8 +539,8 @@ fun NewOrderScreen(
                 if (!ready) return@PrimaryButton
                 shopVm.saveOrder(
                     editId = editId, custId = cust!!.id, pickup = pickup, delivery = delivery,
-                    pickupDate = pickupDate, pickupTime24 = pickupTime, deliveryDate = dropIso, deliveryTime24 = deliveryTime,
-                    ddAuto = ddAuto, fee = fee, express = express, exAmt = exAmt, discount = discount,
+                    pickupDate = pickupDate, pickupTime24 = pickupTime, deliveryDate = dd.dropIso, deliveryTime24 = deliveryTime,
+                    ddAuto = dd.ddAuto, fee = fee, express = express, exAmt = exAmt, discount = discount,
                     exPct = if (express && exIsPct) exPct else 0, discPct = discPct,
                     gstOn = gstOn, gstPct = gstPct, gstMode = gstMode,
                     lines = clothes.lines(services), quickAmount = if (showQuickBox) quickAmt.toIntOrNull() ?: 0 else 0,
@@ -717,48 +558,12 @@ fun NewOrderScreen(
         }
     }
 
-    if (tourOn) {
-        LaunchedEffect(Unit) { shopVm.tourAutoStart() }
-        // A customer picked (or added) ends the customer step by itself.
-        LaunchedEffect(cust?.id) { if (tourStep == TOUR_CUSTOMER && cust != null) tourStep = TOUR_ROUTE }
-        // Prices changed (in Edit services, opened from the arrow): on to the clothes.
-        LaunchedEffect(sampleRates, tourStep) { if (tourStep == TOUR_RATES && !sampleRates) tourStep = TOUR_CLOTHES }
-        LaunchedEffect(tourStep) {
-            if (tourStep < TOUR_SAVE) { kotlinx.coroutines.delay(120); tourScroll[tourStep].bringIntoView() }
-        }
-        if (vmLoaded && active == null && !editingRates && !addingService) {
-            val step = when (tourStep) {
-                TOUR_CUSTOMER -> TourSteps.customer(hasCustomers = state.customers.isNotEmpty())
-                TOUR_ROUTE -> if (noAddress) TourSteps.routeAsksAddress else TourSteps.route
-                TOUR_DATES -> TourSteps.dates
-                TOUR_RATES -> TourSteps.sampleRates
-                TOUR_CLOTHES -> TourSteps.clothes
-                else -> TourSteps.save(
-                    ctaLabel, needsCustomer = cust == null, needsClothes = needsClothes,
-                    needsAddress = cust != null && anyHome && cust.address.isBlank(),
-                )
-            }
-            Spotlight(
-                targets, "tour_$tourStep", step,
-                next = when (tourStep) {
-                    TOUR_CUSTOMER -> null // the owner taps the real thing
-                    TOUR_SAVE -> if (ready) null else tr("Go back")
-                    TOUR_CLOTHES -> if (empty) null else tr("Done") // an order needs clothes
-                    else -> tr("Next")
-                },
-                onNext = {
-                    tourStep = when {
-                        // The sample-rates step only while the rates are still the samples.
-                        tourStep != TOUR_SAVE -> (tourStep + 1).let { if (it == TOUR_RATES && !sampleRates) TOUR_CLOTHES else it }
-                        cust == null -> TOUR_CUSTOMER
-                        needsClothes -> TOUR_CLOTHES
-                        else -> TOUR_ROUTE
-                    }
-                },
-                onSkip = { shopVm.tourSkip(step) },
-            )
-        }
-    }
+    if (tourOn) NewOrderTour(
+        shopVm = shopVm, tourStepState = tourStepState, targets = targets, tourScroll = tourScroll,
+        sampleRates = sampleRates, cust = cust, show = vmLoaded && active == null && !editingRates && !addingService,
+        hasCustomers = state.customers.isNotEmpty(), noAddress = noAddress, ctaLabel = ctaLabel,
+        needsClothes = needsClothes, anyHome = anyHome, ready = ready, empty = empty,
+    )
 
     SheetHost(active, state, shopVm, navigator, onOpen = { active = it }, onDismiss = { active = null })
     if (helpOpen) {
@@ -768,25 +573,398 @@ fun NewOrderScreen(
             onLeave = { helpOpen = false; Analytics.firstOrderHelpChoice("leave"); navigator.back() },
         )
     }
-    if (editingRates) {
-        // The rate list drawn over this form, in the same screen (not a Dialog), so
-        // nothing typed here is lost and back returns here: a Dialog's back could
-        // reach the NavHost and pop New order to Home. Its Add / Edit pages register
-        // their own BackHandlers later, so they still go back to the list first.
-        BackHandler { editingRates = false }
-        Box(Modifier.fillMaxSize().background(Tokens.Bg).tap { /* keep taps off the form below */ }) {
-            RatesEditor(shopVm, setupHeader = null, onDone = { editingRates = false }, onBack = { editingRates = false })
+    if (editingRates) RatesOverlay(shopVm) { editingRates = false }
+    if (addingService) AddServiceOverlay(services, shopVm) { addingService = false }
+}
+
+/**
+ * New order's customer box: the picked customer, or the search with recent customers and
+ * "Add new customer". Its own function (not inline in [NewOrderScreen]) to keep that method
+ * small enough for ART's verifier (VerifyError on Android 17, 17 Dec 2026).
+ */
+@Composable
+private fun CustomerPicker(
+    state: com.dailyworks.apnalaundry.domain.LaundryState,
+    cust: com.dailyworks.apnalaundry.domain.Customer?,
+    canChange: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    onClear: () -> Unit,
+    onPick: (r: com.dailyworks.apnalaundry.domain.Customer, q: String) -> Unit,
+    onAdd: (trigger: String, prefillName: String, prefillPhone: String) -> Unit,
+) {
+    if (cust != null) {
+        Row(
+            Modifier.fillMaxWidth().rounded(14.dp).background(Tokens.BlueLight)
+                .border(1.5.dp, Tokens.Blue, RoundedCornerShape(14.dp)).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Avatar(Selectors.initials(cust.name))
+            Column(Modifier.weight(1f)) {
+                Text(cust.name, style = fig(16, FontWeight.Bold))
+                val bal = Selectors.balance(state, cust.id)
+                val meta = Selectors.fmtPhone(cust.phone) +
+                    " · ${if (Selectors.orderCount(state, cust) > 0) ordersText(Selectors.orderCount(state, cust)) else tr("New customer")}" +
+                    (if (bal > 0) " · ${tr("{amount} baaki", "amount" to Money.rupees(bal))}" else "") +
+                    (if (bal < 0) " · ${tr("{amount} advance", "amount" to Money.rupees(-bal))}" else "")
+                Text(meta, style = fig(13, color = Tokens.InkSecondary))
+            }
+            if (canChange) Text(tr("Change"), style = fig(14, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap(onClick = onClear))
+        }
+    } else {
+        val q = query.trim()
+        val qd = q.filter { it.isDigit() }
+        val results = if (q.isEmpty()) state.customers.sortedBy { it.agoRank }.take(3)
+        else state.customers.filter { it.name.contains(q, true) || (qd.length >= 3 && it.phone.contains(qd)) }.take(4)
+        Column(Modifier.fillMaxWidth().rounded(14.dp).background(Tokens.Card).border(2.dp, Tokens.Blue, RoundedCornerShape(14.dp))) {
+            FieldBox(query, onQuery, placeholder = tr("Search name or phone number"), height = 52.dp, borderColor = Color.Transparent, borderWidth = 0.dp)
+            if (q.isEmpty()) SectionLabel(tr("Recent customers"), Modifier.padding(start = 14.dp, top = 6.dp))
+            results.forEach { r ->
+                Row(Modifier.fillMaxWidth().tap { onPick(r, q) }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Avatar(Selectors.initials(r.name), small = true)
+                    Column(Modifier.weight(1f)) {
+                        Text(r.name, style = fig(15, FontWeight.Bold))
+                        Text(Selectors.fmtPhone(r.phone), style = fig(13, color = Tokens.Muted))
+                    }
+                    Text(if (Selectors.orderCount(state, r) > 0) ordersText(Selectors.orderCount(state, r)) else tr("New"), style = fig(12, color = Tokens.Muted))
+                }
+            }
+            Box(Modifier.padding(10.dp)) {
+                val label = if (q.isEmpty()) tr("Add new customer") else tr("Add “{name}” as new customer", "name" to q)
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).rounded(12.dp).border(1.5.dp, Tokens.Blue, RoundedCornerShape(12.dp))
+                        .tap {
+                            val isPhone = q.isNotEmpty() && q.all { it.isDigit() || it == ' ' || it == '+' }
+                            onAdd(
+                                if (q.isEmpty()) "add_button" else "add_with_query",
+                                if (isPhone) "" else q,
+                                if (isPhone) qd.takeLast(10) else "",
+                            )
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, style = fig(15, FontWeight.Bold, Tokens.Blue), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
         }
     }
-    if (addingService) {
-        // Same idea as the rate list: the page sits over the form (its own BackHandler closes it),
-        // so the customer and clothes already picked are still there when it closes.
-        Box(Modifier.fillMaxSize().background(Tokens.Bg).tap { /* keep taps off the form below */ }) {
-            com.dailyworks.apnalaundry.ui.screens.rates.AddServiceSimplePage(
-                existing = services,
-                onAdd = { shopVm.upsertService(it); Analytics.serviceAdded(it.mode.name); addingService = false },
-                onBack = { addingService = false },
+}
+
+/** The home pickup / delivery address and charge (split out of [NewOrderScreen], see [CustomerPicker]). */
+@Composable
+private fun AddressCard(
+    cust: com.dailyworks.apnalaundry.domain.Customer?,
+    feeText: String,
+    onFee: (String) -> Unit,
+    onAddress: (com.dailyworks.apnalaundry.domain.Customer) -> Unit,
+) {
+    AppCard {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Address"), style = fig(13, FontWeight.Bold, Tokens.InkSecondary))
+                    Text(cust?.address?.ifBlank { tr("No address saved yet") } ?: tr("Choose a customer first"), style = fig(14, color = if (cust?.address?.isNotBlank() == true) Tokens.InkSecondary else Tokens.OrangeText))
+                }
+                if (cust != null) Text(if (cust.address.isNotBlank()) tr("Change") else tr("Add"), style = fig(14, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { onAddress(cust) })
+            }
+            FieldBox(feeText, onFee, prefix = "₹", placeholder = tr("Pickup / delivery charge (optional)"), height = 48.dp, keyboardType = KeyboardType.Number)
+        }
+    }
+}
+
+/**
+ * Pickup + delivery date rows and the delivery-date hint (split out of [NewOrderScreen], see
+ * [CustomerPicker]). [onDeliveryDate] gets an iso date, "none" (removed) or "" (automatic).
+ */
+@Composable
+private fun DatesSection(
+    pickupDate: String,
+    pickupTime: String,
+    deliveryTime: String,
+    dropIso: String,
+    cleared: Boolean,
+    manual: Boolean,
+    basis: com.dailyworks.apnalaundry.domain.Service?,
+    editingOrder: com.dailyworks.apnalaundry.domain.Order?,
+    onPickupDate: (String) -> Unit,
+    onPickupTime: (String) -> Unit,
+    onDeliveryDate: (String) -> Unit,
+    onDeliveryTime: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        DateRow(
+            label = tr("Pickup"),
+            seedIso = pickupDate,
+            dateText = AppDate.short(pickupDate),
+            dateIsSet = true,
+            dateEditIcon = true,
+            minIso = null, // past pickups allowed (orders entered after the fact)
+            time24 = pickupTime,
+            onPickDate = onPickupDate,
+            onPickTime = onPickupTime,
+        )
+        BillDateHint(pickupDate, editingOrder)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateRow(
+                label = tr("Delivery"),
+                seedIso = if (dropIso.isNotBlank()) dropIso else AppDate.add(pickupDate, 1),
+                dateText = if (dropIso.isNotBlank()) AppDate.short(dropIso) else tr("Add date (optional)"),
+                dateIsSet = dropIso.isNotBlank(),
+                minIso = pickupDate,
+                time24 = deliveryTime,
+                onPickDate = onDeliveryDate,
+                onPickTime = onDeliveryTime,
             )
+            val hint = when {
+                cleared -> tr("No delivery date. You can set it later from the ⋯ menu.")
+                manual -> tr("You set this date.")
+                basis != null -> autoDateHint(basis.name, basis.readyInDays ?: 0)
+                else -> tr("Optional. Set “Ready in” on a service in Rates and this date fills itself.")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(hint, style = fig(13, color = Tokens.Muted), modifier = Modifier.weight(1f))
+                if (dropIso.isNotBlank()) Text(tr("Remove date"), style = fig(13, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { onDeliveryDate("none") })
+                else if (cleared) Text(tr("Use automatic"), style = fig(13, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap { onDeliveryDate("") })
+            }
+        }
+    }
+}
+
+/** The quick-bill amount + pieces box (split out of [NewOrderScreen], see [CustomerPicker]). */
+@Composable
+private fun QuickBillBox(quickAmt: String, quickPcs: String, onAmt: (String) -> Unit, onPcs: (String) -> Unit, onRemove: () -> Unit) {
+    AppCard {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Quick bill"), style = fig(15, FontWeight.Bold), modifier = Modifier.weight(1f))
+                Text(tr("Remove"), style = fig(13, FontWeight.Bold, Tokens.Blue), modifier = Modifier.tap(onClick = onRemove))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FieldBox(quickAmt, onAmt, prefix = "₹", placeholder = tr("Amount"), modifier = Modifier.weight(1f), height = 48.dp, keyboardType = KeyboardType.Number)
+                FieldBox(quickPcs, onPcs, placeholder = tr("Pieces"), modifier = Modifier.weight(1f), height = 48.dp, keyboardType = KeyboardType.Number)
+            }
+        }
+    }
+}
+
+/** The owner's note on the order (split out of [NewOrderScreen], see [CustomerPicker]). */
+@Composable
+private fun NoteField(note: String, onNote: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(tr("Note"))
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).rounded(12.dp).background(Tokens.Card)
+                .border(1.5.dp, Tokens.FieldBorder, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            if (note.isEmpty()) Text(tr("Optional — e.g. Starch the shirts, stain on the collar"), style = fig(16, color = Tokens.Faint))
+            androidx.compose.foundation.text.BasicTextField(
+                value = note,
+                onValueChange = onNote,
+                textStyle = fig(16, FontWeight.SemiBold),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Tokens.Blue),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** The running total under the form (split out of [NewOrderScreen], see [CustomerPicker]). */
+@Composable
+private fun LiveBill(clothesTotal: Int, exAmt: Int, fee: Int, discount: Int, gst: Gst.Breakdown, grand: Int) {
+    AppCard {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BillLine(tr("Clothes"), Money.rupees(clothesTotal))
+            if (exAmt > 0) BillLine(tr("Express"), "+ ${Money.rupees(exAmt)}")
+            if (fee > 0) BillLine(tr("Pickup / delivery"), "+ ${Money.rupees(fee)}")
+            if (discount > 0) BillLine(tr("Discount"), "− ${Money.rupees(discount)}", Tokens.OrangeText)
+            if (gst.on && gst.mode == Gst.EXCL) {
+                BillLine(Gst.rowLabel(gst), Gst.rowValue(gst))
+                if (gst.roundOffPaise != 0L) BillLine(tr("Round off"), Gst.roundOffValue(gst))
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Divider))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(tr("Total"), style = fig(16, FontWeight.Bold))
+                Text(Money.rupees(grand), style = bric(22, FontWeight.Bold))
+            }
+            if (gst.on && gst.mode == Gst.INCL) Text(Gst.inclusiveLine(gst), style = fig(12, color = Tokens.Muted))
+        }
+    }
+}
+
+/**
+ * Express, discount and GST cards (split out of [NewOrderScreen], see [CustomerPicker]).
+ * [onGst] gets the whole GST setting (on, rate text, mode) after one change.
+ */
+@Composable
+private fun ExtrasSection(
+    express: Boolean, onExpress: () -> Unit,
+    exIsPct: Boolean, onExMode: (Boolean) -> Unit,
+    exValue: String, onExValue: (String) -> Unit,
+    exAmt: Int, clothesTotal: Int,
+    discOn: Boolean, onDisc: () -> Unit,
+    discIsPct: Boolean, onDiscMode: (Boolean) -> Unit,
+    discountText: String, onDiscountText: (String) -> Unit, discount: Int,
+    gstOn: Boolean, gstMode: String, gstPctText: String, gstPct: Double,
+    onGst: (on: Boolean, pctText: String, mode: String) -> Unit,
+    noGstin: Boolean,
+    editing: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionLabel(tr("Extras"))
+        ExtraCard(
+            title = tr("Express order"), sub = tr("Washed first · charge extra"), accent = Tokens.Orange, titleColor = Tokens.OrangeText,
+            on = express, onToggle = onExpress,
+            isPct = exIsPct, onMode = onExMode,
+            value = exValue,
+            onChange = onExValue,
+            effect = when {
+                exAmt > 0 -> tr("Adds {amount} to the bill", "amount" to Money.rupees(exAmt))
+                exIsPct && clothesTotal == 0 -> tr("Worked out from the clothes once they're counted")
+                else -> tr("Type the express charge")
+            },
+        )
+        ExtraCard(
+            title = tr("Discount"), sub = tr("Take money off this bill"), accent = Green, titleColor = Green,
+            on = discOn, onToggle = onDisc,
+            isPct = discIsPct, onMode = onDiscMode,
+            value = discountText, onChange = onDiscountText,
+            effect = when {
+                discount > 0 -> tr("Takes {amount} off the bill", "amount" to Money.rupees(discount))
+                discIsPct && clothesTotal == 0 -> tr("Worked out from the clothes once they're counted")
+                else -> tr("Type the discount")
+            },
+        )
+        GstCard(
+            on = gstOn, onToggle = { onGst(!gstOn, gstPctText, gstMode) },
+            mode = gstMode, onMode = { onGst(gstOn, gstPctText, it) },
+            pctText = gstPctText, onPct = { onGst(gstOn, it, gstMode) },
+            hint = Gst.hint(gstOn, gstPct, gstMode),
+            noGstin = noGstin,
+            footnote = if (editing) tr("Changes here apply to this order only.") else tr("Saved for your next orders. You can change it on any order."),
+        )
+    }
+}
+
+/**
+ * The rate list drawn over New order, in the same screen (not a Dialog), so nothing typed there
+ * is lost and back returns there: a Dialog's back could reach the NavHost and pop New order to
+ * Home. Its Add / Edit pages register their own BackHandlers later, so they still go back to the
+ * list first.
+ */
+@Composable
+private fun RatesOverlay(shopVm: ShopViewModel, onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    Box(Modifier.fillMaxSize().background(Tokens.Bg).tap { /* keep taps off the form below */ }) {
+        RatesEditor(shopVm, setupHeader = null, onDone = onClose, onBack = onClose)
+    }
+}
+
+/**
+ * Add service over New order, same idea as [RatesOverlay] (its own BackHandler closes it), so the
+ * customer and clothes already picked are still there when it closes.
+ */
+@Composable
+private fun AddServiceOverlay(services: List<com.dailyworks.apnalaundry.domain.Service>, shopVm: ShopViewModel, onClose: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Tokens.Bg).tap { /* keep taps off the form below */ }) {
+        com.dailyworks.apnalaundry.ui.screens.rates.AddServiceSimplePage(
+            existing = services,
+            onAdd = { shopVm.upsertService(it); Analytics.serviceAdded(it.mode.name); onClose() },
+            onBack = onClose,
+        )
+    }
+}
+
+/** New order's part of the guide (split out of [NewOrderScreen], see [CustomerPicker]). */
+@Composable
+private fun NewOrderTour(
+    shopVm: ShopViewModel,
+    tourStepState: androidx.compose.runtime.MutableIntState,
+    targets: SpotlightTargets,
+    tourScroll: List<BringIntoViewRequester>,
+    sampleRates: Boolean,
+    cust: com.dailyworks.apnalaundry.domain.Customer?,
+    show: Boolean,
+    hasCustomers: Boolean,
+    noAddress: Boolean,
+    ctaLabel: String,
+    needsClothes: Boolean,
+    anyHome: Boolean,
+    ready: Boolean,
+    empty: Boolean,
+) {
+    var tourStep by tourStepState
+    LaunchedEffect(Unit) { shopVm.tourAutoStart() }
+    // A customer picked (or added) ends the customer step by itself.
+    LaunchedEffect(cust?.id) { if (tourStep == TOUR_CUSTOMER && cust != null) tourStep = TOUR_ROUTE }
+    // Prices changed (in Edit services, opened from the arrow): on to the clothes.
+    LaunchedEffect(sampleRates, tourStep) { if (tourStep == TOUR_RATES && !sampleRates) tourStep = TOUR_CLOTHES }
+    LaunchedEffect(tourStep) {
+        if (tourStep < TOUR_SAVE) { kotlinx.coroutines.delay(120); tourScroll[tourStep].bringIntoView() }
+    }
+    if (show) {
+        val step = when (tourStep) {
+            TOUR_CUSTOMER -> TourSteps.customer(hasCustomers = hasCustomers)
+            TOUR_ROUTE -> if (noAddress) TourSteps.routeAsksAddress else TourSteps.route
+            TOUR_DATES -> TourSteps.dates
+            TOUR_RATES -> TourSteps.sampleRates
+            TOUR_CLOTHES -> TourSteps.clothes
+            else -> TourSteps.save(
+                ctaLabel, needsCustomer = cust == null, needsClothes = needsClothes,
+                needsAddress = cust != null && anyHome && cust.address.isBlank(),
+            )
+        }
+        Spotlight(
+            targets, "tour_$tourStep", step,
+            next = when (tourStep) {
+                TOUR_CUSTOMER -> null // the owner taps the real thing
+                TOUR_SAVE -> if (ready) null else tr("Go back")
+                TOUR_CLOTHES -> if (empty) null else tr("Done") // an order needs clothes
+                else -> tr("Next")
+            },
+            onNext = {
+                tourStep = when {
+                    // The sample-rates step only while the rates are still the samples.
+                    tourStep != TOUR_SAVE -> (tourStep + 1).let { if (it == TOUR_RATES && !sampleRates) TOUR_CLOTHES else it }
+                    cust == null -> TOUR_CUSTOMER
+                    needsClothes -> TOUR_CLOTHES
+                    else -> TOUR_ROUTE
+                }
+            },
+            onSkip = { shopVm.tourSkip(step) },
+        )
+    }
+}
+
+/**
+ * New order's delivery date: the automatic one (pickup + the longest "Ready in" of the services
+ * used), the owner's own ([nDD] an iso date) or none ([nDD] "none"). A class, not locals in
+ * [NewOrderScreen], to keep that method's registers down (see [CustomerPicker]).
+ */
+private class DropDate(
+    val basis: com.dailyworks.apnalaundry.domain.Service?,
+    val cleared: Boolean,
+    val manual: Boolean,
+    val dropIso: String,
+    val ddAuto: Boolean,
+) {
+    companion object {
+        fun of(services: List<com.dailyworks.apnalaundry.domain.Service>, clothes: com.dailyworks.apnalaundry.ui.components.ClothesState, pickupDate: String, nDD: String): DropDate {
+            val usedWithTat = services.filter { s ->
+                s.readyInDays != null && (
+                    (s.mode == PricingMode.WEIGHT && (clothes.weight[s.id]?.toDoubleOrNull() ?: 0.0) > 0) ||
+                        (s.mode == PricingMode.PIECE && (clothes.qty[s.id]?.values?.any { it > 0 } == true))
+                    )
+            }
+            val basis = usedWithTat.maxByOrNull { it.readyInDays ?: 0 }
+            val autoDrop = basis?.let { AppDate.add(pickupDate, it.readyInDays ?: 0) } ?: ""
+            val cleared = nDD == "none"
+            val manual = !cleared && nDD.isNotBlank() && nDD >= pickupDate
+            val dropIso = if (cleared) "" else if (manual) nDD else autoDrop
+            val ddAuto = !cleared && !manual && autoDrop.isNotBlank()
+            return DropDate(basis, cleared, manual, dropIso, ddAuto)
         }
     }
 }
