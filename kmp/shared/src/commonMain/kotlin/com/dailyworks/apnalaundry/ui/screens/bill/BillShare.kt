@@ -1,28 +1,21 @@
 package com.dailyworks.apnalaundry.ui.screens.bill
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.graphics.pdf.PdfDocument
-import android.net.Uri
-import androidx.core.content.FileProvider
 import com.dailyworks.apnalaundry.core.I18n
 import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.core.tr
+import com.dailyworks.apnalaundry.core.urlEncode
 import com.dailyworks.apnalaundry.data.LogoStore
-import com.dailyworks.apnalaundry.data.PhoneContacts
 import com.dailyworks.apnalaundry.domain.BillReceipt
-import com.dailyworks.apnalaundry.domain.CombinedBill
 import com.dailyworks.apnalaundry.domain.CombinedReceipt
 import com.dailyworks.apnalaundry.domain.LaundryMath
 import com.dailyworks.apnalaundry.domain.LaundryState
 import com.dailyworks.apnalaundry.domain.Order
+import com.dailyworks.apnalaundry.platform.Context
+import com.dailyworks.apnalaundry.platform.shareImage
 import com.dailyworks.apnalaundry.ui.Selectors
-import java.io.File
-import java.io.FileOutputStream
-import org.koin.core.context.GlobalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.koin.compose.Di
 
 /**
  * "Download" and "Send on WhatsApp" for a bill (mirror of the web
@@ -43,87 +36,23 @@ import org.koin.core.context.GlobalContext
 /** How a bill left for WhatsApp (analytics `mode`). */
 enum class BillSendMode(val key: String) { IMAGE("image"), TEXT("text") }
 
-/** Public bill pages: mylaundry.work/b/<token>. */
-const val BILL_PAGE_URL = "https://mylaundry.work/b/"
+// iOS port: no PDF writer (Skia on iOS has no PDF backend) and no file provider — the bill
+// travels as a PNG through the system share sheet ([shareImage]); "Download" shares the same
+// picture (Save Image / Files). BILL_PAGE_URL lives in core (data.BillMessage).
 
-/** Writes a one-page PDF of [heightPt] points at cacheDir/bills/[fileName] and returns a content:// uri. */
-private fun pdfUri(context: Context, fileName: String, heightPt: Float, draw: (android.graphics.Canvas) -> Unit): Uri {
-    val file = File(File(context.cacheDir, "bills").apply { mkdirs() }, fileName)
-    val doc = PdfDocument()
-    try {
-        val h = kotlin.math.ceil(heightPt).toInt()
-        val page = doc.startPage(PdfDocument.PageInfo.Builder(BillRender.W.toInt(), h, 1).create())
-        draw(page.canvas)
-        doc.finishPage(page)
-        FileOutputStream(file).use { doc.writeTo(it) }
-    } finally {
-        doc.close()
-    }
-    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-}
+private fun cachedLogo(logoId: String) = runCatching { Di.get<LogoStore>().cached(logoId) }.getOrNull()
 
-private fun cachedLogo(logoId: String) = GlobalContext.get().get<LogoStore>().cached(logoId)
-
-/** Bill-<id>.pdf in the shop's design (the bill document stays English, like its web page). */
-private fun billPdfUri(context: Context, state: LaundryState, o: Order): Uri = I18n.english {
+/** The bill as PNG bytes in the shop's design (the bill document stays English, like its web page). */
+private fun billPng(context: Context, state: LaundryState, o: Order): ByteArray = I18n.english {
     val receipt = BillReceipt.of(state, o)
-    val logo = cachedLogo(receipt.logoId)
-    pdfUri(context, "Bill-${o.no().replace('/', '-')}.pdf", BillRender.height(context, receipt, logo)) {
-        BillRender.drawPage(context, it, receipt, logo)
-    }
+    BillRender.png(BillRender.render(context, receipt, cachedLogo(receipt.logoId)))
 }
 
-/** Combined-bill-<FirstName>-<period>.pdf in the shop's design. */
-private fun combinedBillPdfUri(context: Context, r: CombinedReceipt): Uri = I18n.english {
-    val logo = cachedLogo(r.logoId)
-    pdfUri(context, CombinedBill.fileName(r.customerName, r.period), BillRender.height(context, r, logo)) {
-        BillRender.drawPage(context, it, r, logo)
-    }
-}
-
-/**
- * Writes the bill as a PNG (3× for sharp text) at cacheDir/bills/[fileName] and
- * returns a content:// uri. WhatsApp keeps a caption on a picture, never on a
- * document — so bills go to customers as a picture, with the message.
- */
-private fun pngUri(context: Context, fileName: String, heightPt: Float, draw: (android.graphics.Canvas) -> Unit): Uri {
-    // 3× for sharp text, less for a very tall bill (a long combined bill): a
-    // bitmap past ~9000px tall runs cheap phones out of memory.
-    val scale = minOf(3f, 9000f / heightPt.coerceAtLeast(1f))
-    val file = File(File(context.cacheDir, "bills").apply { mkdirs() }, fileName)
-    val bmp = android.graphics.Bitmap.createBitmap(
-        (BillRender.W * scale).toInt(), kotlin.math.ceil(heightPt * scale).toInt(), android.graphics.Bitmap.Config.ARGB_8888,
-    )
-    try {
-        val canvas = android.graphics.Canvas(bmp)
-        canvas.drawColor(android.graphics.Color.WHITE)
-        canvas.scale(scale, scale)
-        draw(canvas)
-        FileOutputStream(file).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-    } finally {
-        bmp.recycle()
-    }
-    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-}
-
-private fun billPngUri(context: Context, state: LaundryState, o: Order): Uri = I18n.english {
-    val receipt = BillReceipt.of(state, o)
-    val logo = cachedLogo(receipt.logoId)
-    pngUri(context, "Bill-${o.no().replace('/', '-')}.png", BillRender.height(context, receipt, logo)) {
-        BillRender.drawPage(context, it, receipt, logo)
-    }
-}
-
-private fun combinedBillPngUri(context: Context, r: CombinedReceipt): Uri = I18n.english {
-    val logo = cachedLogo(r.logoId)
-    pngUri(context, CombinedBill.fileName(r.customerName, r.period).removeSuffix(".pdf") + ".png", BillRender.height(context, r, logo)) {
-        BillRender.drawPage(context, it, r, logo)
-    }
+private fun combinedBillPng(context: Context, r: CombinedReceipt): ByteArray = I18n.english {
+    BillRender.png(BillRender.render(context, r, cachedLogo(r.logoId)))
 }
 
 // ---------------- sending ----------------
-
-private val WHATSAPP_PACKAGES = listOf("com.whatsapp", "com.whatsapp.w4b")
 
 /**
  * Message that travels with the bill picture — the web's billMessage
@@ -164,87 +93,21 @@ private fun combinedBillCaption(shopName: String, r: CombinedReceipt): String {
 }
 
 /**
- * Hands the bill picture + message to WhatsApp with the customer's chat
- * preselected (the "jid" extra), never through Android's share sheet:
- *  - one WhatsApp installed → straight into it;
- *  - both personal and Business → the owner picks once ("Send bills from"),
- *    and that choice is remembered for every later bill;
- *  - none → the share sheet, as the only way left.
+ * Android hands the picture straight to WhatsApp with the customer's chat preselected
+ * (the "jid" extra). iOS has no such intent: the share sheet with the picture + message,
+ * where the owner taps WhatsApp and picks the chat.
  */
-private fun sendImageOnWhatsApp(context: Context, uri: Uri, phoneDigits: String, caption: String, chooserTitle: String) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, caption)
-        if (phoneDigits.length == 10) putExtra("jid", "91$phoneDigits@s.whatsapp.net")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    val installed = WHATSAPP_PACKAGES.filter { context.packageManager.getLaunchIntentForPackage(it) != null }
-    val prefs = context.getSharedPreferences("bill_share", Context.MODE_PRIVATE)
-    val saved = prefs.getString("whatsapp_pkg", null)?.takeIf { it in installed }
-    val chooser = { Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-
-    fun launch(pkg: String) {
-        try {
-            context.startActivity(Intent(send).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: ActivityNotFoundException) {
-            context.startActivity(chooser())
-        }
-    }
-
-    when {
-        installed.isEmpty() -> context.startActivity(chooser())
-        installed.size == 1 -> launch(installed[0])
-        saved != null -> launch(saved)
-        context !is android.app.Activity -> launch(installed[0]) // no screen to ask on
-        else -> {
-            // Both installed, not chosen yet: ask once, remember for next time.
-            android.app.AlertDialog.Builder(context)
-                .setTitle(tr("Send bills from"))
-                .setItems(arrayOf("WhatsApp", "WhatsApp Business")) { _, which ->
-                    val pkg = WHATSAPP_PACKAGES[which]
-                    prefs.edit().putString("whatsapp_pkg", pkg).apply()
-                    launch(pkg)
-                }
-                .setNegativeButton(tr("Cancel"), null)
-                .show()
-        }
-    }
-}
-
-/** The system share sheet with a PDF (save to Files, or send anywhere). */
-private fun sharePdf(context: Context, uri: Uri, title: String) {
-    val share = Intent(Intent.ACTION_SEND).apply {
-        type = "application/pdf"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(share, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
+private fun sendImageOnWhatsApp(png: ByteArray, caption: String) = shareImage(png, caption)
 
 private fun phoneDigits(state: LaundryState, custId: String): String =
     Selectors.customer(state, custId).phone.filter { it.isDigit() }.takeLast(10)
-
-/** The WhatsApp app bills go to: the remembered choice, else the only one installed, else null (system decides). */
-private fun whatsAppPackage(context: Context): String? {
-    val installed = WHATSAPP_PACKAGES.filter { context.packageManager.getLaunchIntentForPackage(it) != null }
-    val saved = context.getSharedPreferences("bill_share", Context.MODE_PRIVATE).getString("whatsapp_pkg", null)
-    return saved?.takeIf { it in installed } ?: installed.singleOrNull()
-}
 
 /**
  * Opens the customer's chat with [text] typed in (wa.me click-to-chat), which
  * works for any number, saved or not. The owner taps send in WhatsApp.
  */
 private fun openChatWithText(context: Context, phoneDigits: String, text: String) {
-    val url = if (phoneDigits.length == 10) "https://wa.me/91$phoneDigits?text=${Uri.encode(text)}" else "https://wa.me/?text=${Uri.encode(text)}"
-    val pkg = whatsAppPackage(context)
-    if (pkg != null) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (e: ActivityNotFoundException) { /* fall through to whatever handles wa.me */ }
-    }
+    val url = if (phoneDigits.length == 10) "https://wa.me/91$phoneDigits?text=${urlEncode(text)}" else "https://wa.me/?text=${urlEncode(text)}"
     openWhatsApp(context, url)
 }
 
@@ -285,14 +148,14 @@ private fun billText(state: LaundryState, o: Order, link: String?): String {
  * number first (Tumbler Dry, SM Dry Cleaners; Vishal's report 14 Dec 2026).
  */
 private suspend fun modeFor(
-    context: Context, phoneDigits: String, contactsAllowed: Boolean,
+    @Suppress("UNUSED_PARAMETER") context: Context, phoneDigits: String, contactsAllowed: Boolean,
     // When the number can't be looked up: TEXT for a bill (its message carries the bill page link);
     // a combined bill has no page, so it keeps its picture (code review, 16 Dec).
     unknown: BillSendMode = BillSendMode.TEXT,
 ): BillSendMode = when {
     phoneDigits.length != 10 -> BillSendMode.IMAGE // no usable number: the picture + WhatsApp's picker, as always
     !contactsAllowed -> unknown // can't tell if it's saved
-    PhoneContacts.isSaved(context, phoneDigits) -> BillSendMode.IMAGE
+    // iOS: no contacts lookup (the gate always says not allowed), so this is never reached.
     else -> BillSendMode.TEXT
 }
 
@@ -311,15 +174,17 @@ suspend fun sendBillOnWhatsApp(context: Context, state: LaundryState, o: Order, 
         return mode
     }
     // Drawing + saving the picture takes a moment on a cheap phone: off the main thread.
-    val uri = withContext(Dispatchers.Default) { billPngUri(context, state, o) }
-    sendImageOnWhatsApp(context, uri, digits, billCaption(state, o, link), tr("Send bill #{no}", "no" to o.no()))
+    BillRender.loadFonts()
+    val png = withContext(Dispatchers.Default) { billPng(context, state, o) }
+    sendImageOnWhatsApp(png, billCaption(state, o, link))
     return mode
 }
 
-/** Renders the bill to a PDF and opens the share sheet (save or send). */
+/** "Download": the bill picture in the share sheet (save or send). Android shares a PDF; iOS has no PDF writer here. */
 suspend fun shareBillPdf(context: Context, state: LaundryState, o: Order) {
-    val uri = withContext(Dispatchers.Default) { billPdfUri(context, state, o) }
-    sharePdf(context, uri, tr("Bill #{no}", "no" to o.no()))
+    BillRender.loadFonts()
+    val png = withContext(Dispatchers.Default) { billPng(context, state, o) }
+    shareImage(png, "")
 }
 
 /**
@@ -340,15 +205,17 @@ suspend fun sendCombinedBillOnWhatsApp(context: Context, state: LaundryState, cu
         openChatWithText(context, digits, text)
         return mode
     }
-    val uri = withContext(Dispatchers.Default) { combinedBillPngUri(context, r) }
-    sendImageOnWhatsApp(context, uri, digits, combinedBillCaption(state.shop.name, r), tr("Send combined bill"))
+    BillRender.loadFonts()
+    val png = withContext(Dispatchers.Default) { combinedBillPng(context, r) }
+    sendImageOnWhatsApp(png, combinedBillCaption(state.shop.name, r))
     return mode
 }
 
-/** The combined bill as a PDF in the share sheet (save or send). */
+/** The combined bill picture in the share sheet (save or send); a PDF on Android. */
 suspend fun shareCombinedBillPdf(context: Context, r: CombinedReceipt) {
-    val uri = withContext(Dispatchers.Default) { combinedBillPdfUri(context, r) }
-    sharePdf(context, uri, tr("Combined bill"))
+    BillRender.loadFonts()
+    val png = withContext(Dispatchers.Default) { combinedBillPng(context, r) }
+    shareImage(png, "")
 }
 
 /**
@@ -369,7 +236,7 @@ fun sendTestBillOnWhatsApp(context: Context, r: BillReceipt, link: String?) {
         appendLine(tr("*Total {amount}*", "amount" to r.total))
         append(tr("Thank you!"))
     }
-    openWhatsApp(context, "https://wa.me/?text=${Uri.encode(text)}")
+    openWhatsApp(context, "https://wa.me/?text=${urlEncode(text)}")
 }
 
 // ---------------- khata reminder (text only) ----------------
@@ -389,15 +256,11 @@ private fun reminderText(state: LaundryState, custId: String, bal: Int): String 
 fun sendReminderOnWhatsApp(context: Context, state: LaundryState, custId: String, bal: Int) {
     val c = Selectors.customer(state, custId)
     val digits = c.phone.filter { it.isDigit() }.takeLast(10)
-    val text = Uri.encode(reminderText(state, custId, bal))
+    val text = urlEncode(reminderText(state, custId, bal))
     openWhatsApp(context, if (digits.length == 10) "https://wa.me/91$digits?text=$text" else "https://wa.me/?text=$text")
 }
 
 /** Opens a wa.me link (WhatsApp, or the browser if it isn't installed). */
 fun openWhatsApp(context: Context, url: String) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: ActivityNotFoundException) {
-        // No WhatsApp / browser to handle it.
-    }
+    context.openUrl(url)
 }

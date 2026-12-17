@@ -41,7 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -71,8 +71,9 @@ import com.dailyworks.apnalaundry.ui.theme.Tokens
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import com.dailyworks.apnalaundry.R
-import androidx.compose.ui.res.painterResource
+import com.dailyworks.apnalaundry.resources.Res
+import com.dailyworks.apnalaundry.resources.ic_whatsapp
+import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.launch
 
 /**
@@ -95,8 +96,8 @@ fun BillDesignScreen(shopVm: ShopViewModel, editing: Boolean, onBack: () -> Unit
 
     var name by remember { mutableStateOf(shop.name) }
     var draft by remember { mutableStateOf(BillDetails.fieldsOf(shop)) }
-    // A mylaundry://bill-details link opens the details form at once.
-    var sheet by remember { mutableStateOf(com.dailyworks.apnalaundry.push.DeepLinks.takeHint("bill_details") != null) }
+    // Android: a mylaundry://bill-details link opens the details form at once (no deep links on iOS yet).
+    var sheet by remember { mutableStateOf(false) }
     var tested by remember { mutableStateOf(false) }
 
     fun change(f: BillDetails.Fields) {
@@ -210,7 +211,7 @@ fun BillDesignScreen(shopVm: ShopViewModel, editing: Boolean, onBack: () -> Unit
                 }.padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(R.drawable.ic_whatsapp), null, tint = Color(0xFF25D366), modifier = Modifier.size(18.dp))
+                Icon(painterResource(Res.drawable.ic_whatsapp), null, tint = Color(0xFF25D366), modifier = Modifier.size(18.dp))
                 Text(
                     if (tested) tr("Sent · again") else tr("Test on WhatsApp"), style = fig(15, FontWeight.Bold, Tokens.Ink), textAlign = TextAlign.Center,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),

@@ -29,7 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
@@ -187,8 +187,8 @@ fun BillScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: Int, fro
                     )
                 }
 
-                // the bill and the clothes' tags, on the Bluetooth printer
-                if (o.lines.isNotEmpty()) {
+                // the bill and the clothes' tags, on the Bluetooth printer (Android only: no printing on iOS)
+                if (PRINTING_SUPPORTED && o.lines.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tr("Print"), style = fig(13, FontWeight.Bold, Tokens.Muted))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -242,6 +242,9 @@ fun BillScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: Int, fro
         SheetHost(active, state, shopVm, navigator, onOpen = { active = it }, onDismiss = { active = null })
     }
 }
+
+/** Thermal (Bluetooth) bill / tag printing — Android only; the iOS port hides its actions. */
+internal const val PRINTING_SUPPORTED = false
 
 private fun routeLine(pickup: Route, delivery: Route): String = when {
     pickup == Route.HOME && delivery == Route.HOME -> tr("Picked up from home → deliver to home")

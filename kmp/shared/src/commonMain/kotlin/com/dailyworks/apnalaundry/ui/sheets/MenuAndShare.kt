@@ -1,7 +1,7 @@
 package com.dailyworks.apnalaundry.ui.sheets
 
-import android.content.Intent
-import android.net.Uri
+import com.dailyworks.apnalaundry.core.urlEncode
+import com.dailyworks.apnalaundry.ui.screens.bill.PRINTING_SUPPORTED
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import com.dailyworks.apnalaundry.ui.screens.bill.openWhatsApp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,9 +77,10 @@ fun OrderMenuSheet(
             MenuRow(Icons.Outlined.Visibility, tr("View order details")) { onDismiss(); navigator.openOrder(o.id) }
             if (o.lines.isNotEmpty()) MenuRow(Icons.AutoMirrored.Outlined.ReceiptLong, tr("View / send bill")) { onDismiss(); navigator.openBill(o.id) }
             // Tags once the clothes are counted (a cancelled order has nothing to tag).
-            if (o.lines.isNotEmpty() && o.status != OrderStatus.CANCELLED)
+            // Printing is Android only: hidden on iOS.
+            if (PRINTING_SUPPORTED && o.lines.isNotEmpty() && o.status != OrderStatus.CANCELLED)
                 MenuRow(Icons.Outlined.Print, tr("Print tags")) { onOpen(ActiveSheet.PrintTags(o.id, "menu")) }
-            if (o.lines.isNotEmpty())
+            if (PRINTING_SUPPORTED && o.lines.isNotEmpty())
                 MenuRow(Icons.Outlined.Print, tr("Print bill")) { onOpen(ActiveSheet.PrintBill(o.id, "menu")) }
             if (acc.can(com.dailyworks.apnalaundry.domain.StaffPermission.TAKE_ORDERS)) MenuRow(Icons.Outlined.Edit, tr("Edit order / bill")) { onDismiss(); navigator.openNewOrder(editId = o.id, from = "home") }
             // Any state to any state — forward, backward, delivered included.
@@ -96,7 +97,7 @@ fun OrderMenuSheet(
                 }
             if (phones) MenuRow(Icons.Filled.Call, tr("Call {name}", "name" to Selectors.firstName(c.name))) {
                 onDismiss()
-                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+91${c.phone}"))) }
+                context.dial("+91${c.phone}")
             }
             if (acc.can(com.dailyworks.apnalaundry.domain.StaffPermission.DISCOUNTS_CANCEL) && (o.status == OrderStatus.CREATED || o.status == OrderStatus.RECEIVED || o.status == OrderStatus.READY))
                 MenuRow(Icons.Outlined.Cancel, if (o.status == OrderStatus.CREATED) tr("Cancel this pickup") else tr("Cancel order"), danger = true) { onOpen(ActiveSheet.Cancel(o.id)) }
@@ -118,7 +119,7 @@ fun ShareSummarySheet(text: String, vm: ShopViewModel, onDismiss: () -> Unit) {
             PrimaryButton(tr("Send on WhatsApp"), height = 56.dp) {
                 vm.showInfo(tr("Opening WhatsApp with this message…"))
                 // No number: WhatsApp asks which chat to send the summary to.
-                openWhatsApp(context, "https://wa.me/?text=${Uri.encode(text)}")
+                openWhatsApp(context, "https://wa.me/?text=${urlEncode(text)}")
                 onDismiss()
             }
         }

@@ -3,10 +3,6 @@ package com.dailyworks.apnalaundry.ui.screens.onboarding
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,16 +42,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.domain.BillDetails
@@ -72,7 +65,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
 import com.dailyworks.apnalaundry.ui.theme.Tokens
 import kotlinx.coroutines.launch
-import java.io.File
 
 /**
  * "+ Add fields" (handoff §7.1/§7.2): a list of optional bill fields, each
@@ -311,13 +303,14 @@ private fun TermsEditor(terms: List<String>, custom: String, onSave: (List<Strin
 
 @Composable
 private fun LogoEditor(shopVm: ShopViewModel, logoId: String, onChange: (String) -> Unit, onBack: () -> Unit) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val tick by shopVm.logoTick.collectAsStateWithLifecycle()
     val logo = remember(logoId, tick) { shopVm.logos.cached(logoId) }
 
-    fun upload(uri: Uri?) {
+    // iOS port: no photo picker / camera hook-up yet — LogoStore.upload says logos aren't on
+    // iPhone, and that message is shown. [upload] keeps the Android flow for when it is.
+    fun upload(uri: Any?) {
         if (uri == null) return
         busy = true
         scope.launch {
@@ -327,10 +320,6 @@ private fun LogoEditor(shopVm: ShopViewModel, logoId: String, onChange: (String)
             busy = false
         }
     }
-    // Permissions are asked only by the system pickers, only when tapped.
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { upload(it) }
-    var photoUri by remember { mutableStateOf<Uri?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) upload(photoUri) }
 
     AppBottomSheet(title = tr("Shop logo"), subtitle = tr("Prints at the top of every bill, next to your laundry name."), onDismiss = onBack) {
         Column {
@@ -342,7 +331,7 @@ private fun LogoEditor(shopVm: ShopViewModel, logoId: String, onChange: (String)
                 ) {
                     when {
                         busy -> Text(tr("Adding…"), style = fig(12, FontWeight.SemiBold, Tokens.Muted))
-                        logo != null -> Image(logo.asImageBitmap(), tr("Your shop logo"), contentScale = ContentScale.Fit, modifier = Modifier.size(64.dp))
+                        logo != null -> Image(logo, tr("Your shop logo"), contentScale = ContentScale.Fit, modifier = Modifier.size(64.dp))
                         else -> Icon(Icons.Outlined.Image, null, tint = Tokens.Faint, modifier = Modifier.size(28.dp))
                     }
                 }
@@ -354,14 +343,10 @@ private fun LogoEditor(shopVm: ShopViewModel, logoId: String, onChange: (String)
             }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PickerButton(Icons.Outlined.Image, tr("From gallery"), Modifier.weight(1f).fillMaxHeight()) {
-                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    upload(Unit)
                 }
                 PickerButton(Icons.Outlined.PhotoCamera, tr("Take photo"), Modifier.weight(1f).fillMaxHeight()) {
-                    val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-                    val file = File(dir, "logo-${System.currentTimeMillis()}.jpg")
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                    photoUri = uri
-                    camera.launch(uri)
+                    upload(Unit)
                 }
             }
             Text(
