@@ -48,6 +48,22 @@ Actions → "iOS app (KMP)" → Run workflow):
    as the artifact **MyLaundry-simulator** (`MyLaundry-simulator.zip` = `MyLaundry.app`) —
    that's the build to upload to Revyl (iOS simulator build) or drag onto a Mac's simulator.
 
+## Xcode Cloud, Revyl and App Store releases
+
+- **Xcode Cloud** builds the app (product "MyLaundry", project `kmp/iosApp/iosApp.xcodeproj`, scheme `iosApp`).
+  `iosApp/ci_scripts/ci_post_clone.sh` installs a JDK (Homebrew `openjdk@21`) and points Gradle at the
+  build proxy, because the "Compile Kotlin Framework" build phase runs Gradle.
+- Workflow **Revyl (simulator)**: Build action for "Any iOS Simulator Device". `ci_post_xcodebuild.sh`
+  zips `MyLaundry.app` and uploads it to Revyl when the workflow has `REVYL_API_KEY` (secret) and
+  `REVYL_IOS_APP_ID`.
+- Workflow **Release**: on `prod`, clean build, Archive with "TestFlight and App Store", post-action
+  TestFlight internal testing. Xcode Cloud sets the build number; the app version is `MARKETING_VERSION`
+  in the Xcode project (bump it for every App Store release, like `versionName` on Android).
+- GitHub Actions → **MyLaundry App Store** (`.github/workflows/mylaundry-appstore.yml`): `status`, `build`
+  (start an Xcode Cloud workflow), `submit` (send to App Review, release type manual) and `release`
+  (make the approved version live). `submit` / `release` run only on `prod` with the exact commit SHA
+  as confirmation. Needs the secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY`.
+
 ## Build on a Mac
 
 Needs Xcode 16+ and JDK 17+.
