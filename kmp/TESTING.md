@@ -1,6 +1,6 @@
 # MyLaundry iOS: test plan
 
-Run these on the iOS simulator (MacBook) or on Revyl with the `MyLaundry-simulator` build from the "iOS app (KMP)" GitHub Actions run. Keep the Android app open on a phone logged into the same shop so you can cross-check sync.
+Run these on the iOS simulator (MacBook) or on Revyl (simulator build from Xcode Cloud or the MacBook). Keep the Android app open on a phone logged into the same shop so you can cross-check sync.
 
 **Test login:** any app-review number `10000000xx` (e.g. `1000000042`). No SMS is sent; the OTP is `10000` + last digit (`100002`). It talks to the production API, so use a review number, not a real shop.
 

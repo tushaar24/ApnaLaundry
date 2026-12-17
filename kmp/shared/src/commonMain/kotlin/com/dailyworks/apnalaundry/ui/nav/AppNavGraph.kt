@@ -93,6 +93,8 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
     // The demo video link (server-set; saved, else the built-in one).
     LaunchedEffect(Unit) { graph.appConfig.refresh() }
     // ---- end ----
+    // The assistant ("Ask" on Home): on only where the server says so (an older server: off).
+    LaunchedEffect(li) { if (li) graph.assistantApi.refreshEnabled() }
     // Sync while the app is open.
     LaunchedEffect(li) { if (li) graph.startForegroundSync() else graph.stopForegroundSync() }
     // The session died (refresh token revoked): back to login. Local data is kept.
@@ -331,6 +333,12 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             )
         }
         // ---- end leads ----
+        composable(
+            Routes.ASSISTANT,
+            arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "home" }),
+        ) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.assistant.AssistantScreen(shopVm, navigator, entry.str("from") ?: "home")
+        }
 
         composable(Routes.SUBSCRIPTION) {
             PaywallScreen(onClose = { navigator.back() }, onDone = { navigator.openHome() }, from = "settings")

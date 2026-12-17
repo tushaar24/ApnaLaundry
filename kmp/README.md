@@ -41,21 +41,28 @@ Requests carry `x-laundry-client: ios`.
   app's language), the order chime, "Download" as a PDF (the bill picture on a PDF page), the
   sample-bill link, the server's A/B groups and demo video link.
 
+- The assistant ("Ask"), shown where the server turns it on (`GET /assistant/config`, saved in
+  Prefs): the Android screen, cards and on-phone tools (`core/.../ui/screens/assistant/AssistantTools.kt`).
+  Voice notes are recorded with AVAudioRecorder as AAC .m4a, 16 kHz mono (the same as Android);
+  needs `NSMicrophoneUsageDescription`. Answers aren't read aloud yet (TourVoice is a stub).
+
+- Multiple shops and staff, leads ("Get customers", Razorpay web checkout) and deep links
+  (`mylaundry://…`), as on Android.
+
 Not yet on iOS: buying a plan (needs Apple In-App Purchase — over the free orders the app says
-"Plan needed"; a plan bought on Android / the website works), staff logins, multiple shops,
-the assistant, leads, push notifications, analytics SDKs.
+"Plan needed"; a plan bought on Android / the website works), push notifications (APNs),
+analytics SDKs.
 
-## Build and test in the cloud (no Mac)
+## Checks (run locally, no GitHub workflow)
 
-`.github/workflows/ios-kmp.yml` has two jobs. Only the Linux one runs on pushes that touch `kmp/`;
-the macOS one uses paid Mac minutes, so it runs only by hand (Actions → "iOS app (KMP)" → Run
-workflow). App Store / TestFlight builds go through Xcode Cloud.
+There is no automatic GitHub workflow for `kmp/` (removed on purpose; no CI notifications, no
+paid Mac minutes). Before pushing, run from `kmp/`:
 
-1. **logic** (Linux): `./gradlew :core:jvmTest` + the Compose UI compiles.
-2. **ios** (macOS runner, manual only): the same tests on an iPhone simulator
-   (`:core:iosSimulatorArm64Test`), then `xcodebuild` for the simulator. The app is uploaded
-   as the artifact **MyLaundry-simulator** (`MyLaundry-simulator.zip` = `MyLaundry.app`) —
-   that's the build to upload to Revyl (iOS simulator build) or drag onto a Mac's simulator.
+    ./gradlew :shared:compileKotlinDesktop :shared:compileCommonMainKotlinMetadata \
+      :shared:compileIosMainKotlinMetadata :core:jvmTest :shared:desktopTest
+
+The iosMain metadata compile type-checks the UIKit / CoreBluetooth / AVFoundation code on Linux.
+App Store / TestFlight builds go through Xcode Cloud.
 
 ## Xcode Cloud, Revyl and App Store releases
 

@@ -59,6 +59,8 @@ class AppGraph(
     val leadsApi = com.dailyworks.apnalaundry.data.leads.LeadsApi(client, tokens)
     val leads = com.dailyworks.apnalaundry.data.leads.LeadsRepository(leadsApi, prefs)
     val deviceRegistrar = com.dailyworks.apnalaundry.data.leads.DeviceRegistrar(leadsApi, prefs)
+    /** The assistant ("Ask") over /api/laundry/assistant. */
+    val assistantApi = com.dailyworks.apnalaundry.data.assistant.AssistantApi(client, tokens, prefs)
 
     private val _syncing = MutableStateFlow(false)
     /** A sync is running (the Home header shows it). */

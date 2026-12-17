@@ -46,6 +46,8 @@
 	<string>MyLaundry uses the camera to take a photo of your shop logo for your bills.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>MyLaundry connects to your Bluetooth receipt printer to print bills and tags.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MyLaundry uses the microphone so you can ask the assistant by voice.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

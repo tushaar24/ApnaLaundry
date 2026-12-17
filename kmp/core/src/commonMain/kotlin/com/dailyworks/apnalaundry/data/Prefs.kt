@@ -70,6 +70,11 @@ data class PrefsData(
     val tourMuted: Boolean = false,
     // ---- Get customers (leads): the server's experiments.leads (Settings entry, Home card) ----
     val leadsEnabled: Boolean = false,
+    // ---- the assistant ("Ask") ----
+    /** On for this shop, as the server last said (GET /assistant/config); unset = off. */
+    val assistantOn: Boolean = false,
+    /** Read Ask's answers aloud (kept on logout, like Android). */
+    val assistantSpeak: Boolean = true,
 )
 
 /** One extra shop's sync positions (multi-shop). */
@@ -119,7 +124,10 @@ class Prefs(private val fileName: String? = "prefs.json") {
     // Android experiments / features that iOS doesn't run: fixed answers.
     val staffEnabled: Flow<Boolean> get() = field { it.staffEnabled }
     val leadsEnabled: Flow<Boolean> get() = field { it.leadsEnabled }
-    val assistantOn: Flow<Boolean> = flowOf(false)
+    val assistantOn: Flow<Boolean> get() = field { it.assistantOn }
+    val assistantSpeak: Flow<Boolean> get() = field { it.assistantSpeak }
+    suspend fun setAssistantOn(v: Boolean) = edit { it.copy(assistantOn = v) }
+    suspend fun setAssistantSpeak(v: Boolean) = edit { it.copy(assistantSpeak = v) }
     val shopDownloadPending: Flow<Boolean> = flowOf(false)
     val paywallGroup: Flow<String?> = flowOf(null)
     val paywallCheckPending: Flow<Boolean> = flowOf(false)
@@ -188,6 +196,7 @@ class Prefs(private val fileName: String? = "prefs.json") {
             language = it.language, deviceId = it.deviceId,
             // Kept, as on Android: this phone's switches, not the account's.
             billContactsAsk = it.billContactsAsk, billContactsAsked = it.billContactsAsked, demoVideoUrl = it.demoVideoUrl, tourMuted = it.tourMuted,
+            assistantSpeak = it.assistantSpeak,
         )
     }
 
