@@ -1,0 +1,83 @@
+package com.dailyworks.apnalaundry
+
+import com.dailyworks.apnalaundry.data.AuthRepository
+import com.dailyworks.apnalaundry.data.LaundryRepository
+import com.dailyworks.apnalaundry.data.Prefs
+import com.dailyworks.apnalaundry.data.local.LocalStore
+import com.dailyworks.apnalaundry.data.remote.AuthApi
+import com.dailyworks.apnalaundry.data.remote.TokenManager
+import com.dailyworks.apnalaundry.data.sync.SyncApi
+import com.dailyworks.apnalaundry.data.sync.SyncManager
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * The app's objects, made once (the Android app does this with Koin; a hand-written graph
+ * is enough here). Also runs sync: soon after every change ([requestSync]) and every minute
+ * while the app is open.
+ */
+class AppGraph(
+    client: HttpClient = AuthApi.defaultClient(),
+    val prefs: Prefs = Prefs(),
+    val store: LocalStore = LocalStore(),
+) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val authApi = AuthApi(client)
+    val tokens = TokenManager(prefs, authApi)
+    val syncApi = SyncApi(client, tokens)
+    val repo = LaundryRepository(store)
+    val sync = SyncManager(prefs, syncApi, store)
+    val auth = AuthRepository(authApi, prefs, sync, repo)
+
+    private val _syncing = MutableStateFlow(false)
+    /** A sync is running (the Home header shows it). */
+    val syncing: StateFlow<Boolean> = _syncing
+
+    private val _lastError = MutableStateFlow<String?>(null)
+    /** The last sync's failure (null when it worked); offline is normal, the screens stay usable. */
+    val lastSyncError: StateFlow<String?> = _lastError
+
+    private var pending: Job? = null
+    private var ticker: Job? = null
+
+    /** Syncs 2 s after the last change (several quick taps → one push). */
+    fun requestSync() {
+        pending?.cancel()
+        pending = scope.launch { delay(2_000); syncOnce() }
+    }
+
+    suspend fun syncOnce(): SyncManager.Result {
+        _syncing.value = true
+        val r = try { sync.syncNow() } finally { _syncing.value = false }
+        _lastError.value = (r as? SyncManager.Result.Error)?.message
+        if (r is SyncManager.Result.Success) refreshBilling()
+        return r
+    }
+
+    /** App in front: sync now and every 60 s. */
+    fun startForegroundSync() {
+        if (ticker?.isActive == true) return
+        ticker = scope.launch {
+            while (true) { syncOnce(); delay(60_000) }
+        }
+    }
+
+    fun stopForegroundSync() { ticker?.cancel(); ticker = null }
+
+    /** The plan + free orders, saved for the order limit (offline it keeps the last answer). */
+    suspend fun refreshBilling() {
+        val s = runCatching { syncApi.billingStatus() }.getOrNull() ?: return
+        if (!s.success) return
+        prefs.edit { it.copy(subscriptionActive = s.hasAccess, freeOrders = s.freeOrders) }
+    }
+
+    /** A new order may be made: a plan, or under the free orders (deleted ones count). */
+    fun orderAllowed(): Boolean = prefs.current.subscriptionActive || repo.freeLimitOrderCount() < prefs.current.freeOrders
+}
