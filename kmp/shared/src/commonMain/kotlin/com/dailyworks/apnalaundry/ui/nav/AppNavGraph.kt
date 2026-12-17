@@ -55,8 +55,8 @@ import androidx.savedstate.read
 
 /**
  * The app's screens — the Android AppNavGraph, same routes and the same flow
- * (login → rates setup → home), without what iOS doesn't have yet (staff, extra shops,
- * leads, the assistant, push links, the paywall tests).
+ * (login → rates setup → home), without what iOS doesn't have yet
+ * (leads, the assistant, push links, the paywall tests).
  */
 private const val NAV_MS = 300
 
@@ -90,6 +90,19 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
         }
     }
+
+    // ---- multi-shop + staff (Android AppNavGraph) ----
+    // Staff (1.0.20): a phone that is only staff has no account of its own — the owner's calls
+    // (the shop list, experiments) would only get a 403.
+    val shopsList by shopVm.shops.collectAsStateWithLifecycle()
+    val staffOnly = shopsList.firstOrNull()?.staff != null
+    // Where this phone works as staff (an owner can be added as staff too): app start / login.
+    LaunchedEffect(li) { if (li) shopVm.refreshStaffContexts() }
+    // The owner's shops from the server (and whether Staff is on for them): app start / login.
+    LaunchedEffect(li) { if (li && !staffOnly) shopVm.refreshShops() }
+    // Staff (1.0.20): a removed staff-only phone — its shop's data goes the moment the login ends.
+    LaunchedEffect(li) { if (!li) authRepo.dropStaffShopIfLoggedOut() }
+    // ---- end multi-shop + staff ----
 
     val shopState by shopVm.state.collectAsStateWithLifecycle()
     // An existing number whose shop didn't come down at login: wait for it, never the sample shop.
@@ -247,12 +260,53 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             com.dailyworks.apnalaundry.ui.screens.expenses.ExpenseFormScreen(shopVm, navigator, entry.str("id").orEmpty())
         }
 
+        // ---- multi-shop + staff routes (Android AppNavGraph) ----
+        composable(
+            Routes.ADD_SHOP,
+            arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "home" }),
+        ) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.shops.AddShopScreen(shopVm, navigator, entry.str("from") ?: "home")
+        }
+        composable(
+            Routes.STAFF,
+            arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "push" }),
+        ) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.staff.StaffListScreen(navigator, entry.str("from") ?: "push")
+        }
+        composable(Routes.STAFF_MEMBER) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.staff.StaffMemberScreen(shopVm, navigator, entry.str("id").orEmpty())
+        }
+        composable(
+            Routes.STAFF_FORM,
+            arguments = listOf(navArgument("id") { type = NavType.StringType; defaultValue = "" }),
+        ) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.staff.StaffFormScreen(shopVm, navigator, entry.str("id").orEmpty())
+        }
+        // ---- end multi-shop + staff routes ----
+
         composable(Routes.SUBSCRIPTION) {
             PaywallScreen(onClose = { navigator.back() }, onDone = { navigator.openHome() }, from = "settings")
         }
     }
 
     if (waitingForShop) com.dailyworks.apnalaundry.ui.components.LoadingShop()
+
+    // ---- staff gates (Android AppNavGraph): "added you as staff" / "removed you", the owner's plan having ended ----
+    com.dailyworks.apnalaundry.ui.screens.staff.StaffEventsHost(shopVm, onSwitched = { navigator.openHome() })
+    com.dailyworks.apnalaundry.ui.screens.staff.StaffRenewGate(
+        shopVm, active = li && access.isStaff && !access.ownerPlanActive,
+        onSwitched = { navigator.openHome() },
+        onLogout = {
+            scope.launch {
+                authRepo.logout()
+                    .onSuccess { navigator.nav.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } } }
+                    .onFailure { shopVm.showInfo(it.message ?: tr("Couldn't log out — try again")) }
+            }
+        },
+    )
+    val shopReady by shopVm.shopReady.collectAsStateWithLifecycle()
+    com.dailyworks.apnalaundry.ui.screens.staff.StaffLoadingGate(shopVm, active = li && access.isStaff && access.ownerPlanActive && !shopReady)
+    // ---- end staff gates ----
     }
     }
 }

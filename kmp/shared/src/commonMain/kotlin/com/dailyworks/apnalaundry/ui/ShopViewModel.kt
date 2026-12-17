@@ -15,7 +15,11 @@ import com.dailyworks.apnalaundry.data.Prefs
 import com.dailyworks.apnalaundry.data.Snapshot
 import com.dailyworks.apnalaundry.data.experiments.CustomerFlow
 import com.dailyworks.apnalaundry.data.experiments.ExperimentsRepository
+import com.dailyworks.apnalaundry.core.Platform
+import com.dailyworks.apnalaundry.data.shops.ShopDirectory
 import com.dailyworks.apnalaundry.data.shops.ShopRef
+import com.dailyworks.apnalaundry.data.shops.ShopsRepository
+import kotlinx.coroutines.flow.flatMapLatest
 import com.dailyworks.apnalaundry.data.shops.StaffEvent
 import com.dailyworks.apnalaundry.domain.*
 import com.dailyworks.apnalaundry.ui.tour.TourPart
@@ -51,6 +55,8 @@ class ShopViewModel(
     private val prefs: Prefs = graph.prefs
     private val sync = graph
     private val remoteChanges: Flow<Unit> = graph.sync.remoteChanges
+    private val shopDir: ShopDirectory = graph.shops
+    private val shopsRepo: ShopsRepository = graph.shopsRepo
 
 
     private val empty = LaundryState(
@@ -85,20 +91,44 @@ class ShopViewModel(
      * Staff (1.0.20): what the person may do on the shop on screen — [StaffAccess.OWNER] on their
      * own shop. Every event says role = staff while it's a staff shop (Analytics.setStaffMode).
      */
-    /** Staff accounts aren't on iOS yet: the person is always the shop's owner. */
-    val access: StateFlow<StaffAccess> = MutableStateFlow(StaffAccess.OWNER)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val access: StateFlow<StaffAccess> = shopDir.activeRef.flatMapLatest { ref ->
+        val st = ref.staff
+        kotlinx.coroutines.flow.flow {
+            val now = Platform.nowMs()
+            emit(accessOf(ref, now))
+            // The owner's plan has a known end: lock this shop at that very moment (even offline).
+            val until = st?.ownerPlanUntil
+            if (st != null && st.ownerPlanActive && until != null && until > now) {
+                delay(until - now)
+                emit(accessOf(ref, until))
+            }
+        }
+    }.onEach { a -> Analytics.setStaffMode(a.staffId.takeIf { a.isStaff }, a.shopName) }
+        // From the first frame: the shop entry is already known (a cold start must not see owner access).
+        .stateIn(viewModelScope, SharingStarted.Eagerly, accessOf(shopDir.activeRef.value, Platform.nowMs()))
+
+    private fun accessOf(ref: ShopRef, now: Long): StaffAccess {
+        val st = ref.staff ?: return StaffAccess.OWNER
+        return StaffAccess(
+            isStaff = true,
+            permissions = st.permissions.filterValues { it }.keys.mapNotNull { StaffPermission.of(it) }.toSet(),
+            staffId = st.staffId, staffName = st.name, ownerName = st.ownerName, shopName = ref.name, ownerPlanActive = st.planOn(now),
+        )
+    }
 
     /** Staff (1.0.20): removed from / added to a shop — Home tells the person. */
-    val staffEvents: Flow<StaffEvent> = emptyFlow()
+    val staffEvents: Flow<StaffEvent> = shopDir.staffEvents
 
     /** Staff (1.0.20): false while a staff shop's first download hasn't brought its shop row. */
-    val shopReady: StateFlow<Boolean> = MutableStateFlow(true)
+    val shopReady: StateFlow<Boolean> = combine(shopDir.activeId, repo.state) { _, _ -> repo.hasShop() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     /** Sync now (the staff Loading screen's Try again). */
     fun syncSoon() = sync.requestSync()
 
     /** Staff (1.0.20): where this phone works as staff, from the server (app start). */
-    fun refreshStaffContexts() = Unit
+    fun refreshStaffContexts() = viewModelScope.launch { shopsRepo.refreshStaff() }
 
     /** A/B (server-assigned, new accounts on 1.0.15+): how New order adds the first customer. */
     val customerFlow: StateFlow<CustomerFlow> = prefs.customerFlow.map { CustomerFlow.of(it) }
@@ -201,15 +231,79 @@ class ShopViewModel(
     // ---- multi-shop (paid): each shop its own data; the app shows one at a time ----
 
     /** Every shop, the main one first. */
-    // One shop per phone on iOS (no added shops yet): the same API as Android, for the screens.
-    val shops: StateFlow<List<ShopRef>> = repo.state.map { listOf(ShopRef(MAIN_SHOP, it.shop.name)) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, listOf(ShopRef(MAIN_SHOP)))
-    val activeShopId: StateFlow<String> = MutableStateFlow(MAIN_SHOP)
-    fun refreshShops() = Unit
-    fun switchShop(id: String) = viewModelScope.launch { }
-    fun deleteShop(id: String, onDone: (String?) -> Unit) { onDone(tr("Couldn't delete the shop — check internet and try again")) }
-    fun openShop(id: String, then: () -> Unit) = then()
-    fun addShop(name: String, billPhone: String, onDone: (String?) -> Unit) { onDone("plan") }
+    val shops: StateFlow<List<ShopRef>> = shopDir.shops
+
+    /** The shop on screen. */
+    val activeShopId: StateFlow<String> = shopDir.activeId
+
+    init {
+        // Keep the shop list's names in step with each shop's own name (renamed
+        // in Settings / bill details, or pulled from another phone).
+        viewModelScope.launch {
+            combine(shopDir.activeId, repo.state) { id, _ -> id to repo.currentShopName() }
+                .distinctUntilChanged()
+                .collect { (id, name) -> if (!name.isNullOrBlank()) shopDir.rename(id, name) }
+        }
+        viewModelScope.launch {
+            shopDir.shops.map { l -> l.count { it.staff == null } }.distinctUntilChanged().collect { Analytics.updateProfile(mapOf("Shop_Count" to it)) } // own shops only
+        }
+    }
+
+    /** The owner's shops from the server (app start / login), and whether Staff is on for them. */
+    fun refreshShops() = viewModelScope.launch { shopsRepo.refresh(); shopsRepo.refreshStaffEnabled() }
+
+    fun switchShop(id: String) = viewModelScope.launch {
+        if (id == shopDir.activeId.value) return@launch
+        invalidateUndo()
+        dismissToast()
+        dismissWaPrompt()
+        shopDir.switchTo(id)
+        repo.refreshTsCounter()
+        Analytics.shopSwitched(shopDir.shops.value.size)
+        sync.requestSync()
+    }
+
+    /** Deletes an extra shop; [onDone]: null = deleted, else what went wrong. */
+    fun deleteShop(id: String, onDone: (String?) -> Unit) = viewModelScope.launch {
+        val r = runCatching { shopsRepo.delete(id) }
+        r.onSuccess {
+            invalidateUndo()
+            Analytics.shopDeleted(shopDir.shops.value.size)
+            onDone(null)
+        }.onFailure { onDone(tr("Couldn't delete the shop — check internet and try again")) }
+    }
+
+    /**
+     * Switches to [id] (if needed) and waits until the screen state shows that
+     * shop, then [then] — e.g. opening its details, which read the shop once.
+     */
+    fun openShop(id: String, then: () -> Unit) = viewModelScope.launch {
+        if (id != shopDir.activeId.value) {
+            switchShop(id).join()
+            val target = repo.stateOnce(id).shop
+            kotlinx.coroutines.withTimeoutOrNull(2_000) { state.first { it.shop == target } }
+        }
+        then()
+    }
+
+    /**
+     * Adds a shop (the server refuses a 3rd without a plan) and switches to it.
+     * [billPhone]: its number on bills ("" = the login number).
+     * [onDone]: null = added; else what went wrong ("plan" = needs a plan).
+     */
+    fun addShop(name: String, billPhone: String, onDone: (String?) -> Unit) = viewModelScope.launch {
+        val r = runCatching { shopsRepo.add(name, billPhone) }
+        r.onSuccess {
+            invalidateUndo()
+            Analytics.shopAdded(shopDir.shops.value.size)
+            sync.requestSync()
+            onDone(null)
+        }.onFailure { e ->
+            onDone(if (e is com.dailyworks.apnalaundry.data.sync.PlanRequiredException) "plan" else tr("Couldn't add the shop — check internet and try again"))
+        }
+    }
+
+    /** Each shop's number on its bills, for "Your shops". */
     suspend fun shopPhones(ids: List<String>): Map<String, String> = ids.associateWith { repo.billPhoneOf(it) }
 
     /** Bumps when the shop logo finishes loading, so bills redraw with it. */
@@ -350,13 +444,14 @@ class ShopViewModel(
     suspend fun uploadLogo(uri: Any): Result<String> =
         runCatching { logos.upload(uri) }.onSuccess { _logoTick.value++; Analytics.logoUploaded() }
 
-    private val billUrls = mutableMapOf<Int, String>()
-
-    /** The bill page link for WhatsApp (null when offline / slow). */
-    suspend fun billUrl(orderId: Int): String? =
-        billUrls[orderId] ?: kotlinx.coroutines.withTimeoutOrNull(3_000) {
-            runCatching { "$BILL_PAGE_URL${graph.syncApi.billLink(orderId)}" }.getOrNull()
-        }?.also { billUrls[orderId] = it }
+    private val billUrls = mutableMapOf<String, String>()
+    suspend fun billUrl(orderId: Int): String? {
+        val shop = shopDir.activeId.value
+        val key = "$shop:$orderId" // order ids repeat across shops
+        return billUrls[key] ?: kotlinx.coroutines.withTimeoutOrNull(3_000) {
+            runCatching { "$BILL_PAGE_URL${graph.syncApi.billLink(orderId, shop)}" }.getOrNull()
+        }?.also { billUrls[key] = it }
+    }
 
     /** The sample bill link (bill design): not on iOS yet. */
     suspend fun sampleBillUrl(): String? = null

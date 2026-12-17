@@ -31,6 +31,8 @@ import com.dailyworks.apnalaundry.domain.PayTag
 import com.dailyworks.apnalaundry.domain.Route
 import com.dailyworks.apnalaundry.domain.SeedData
 import com.dailyworks.apnalaundry.domain.Service
+import com.dailyworks.apnalaundry.data.shops.ShopDirectory
+import com.dailyworks.apnalaundry.data.sync.IdPool
 import kotlinx.coroutines.flow.StateFlow
 
 /** A command's outcome: the toast, the data before it (for Undo), and a WhatsApp status link. */
@@ -42,9 +44,23 @@ data class CmdResult(val toast: String, val undo: StoreData? = null, val wa: Str
  * rows, works out the change with the same rules and money maths (domain/LaundryMath) as the
  * Android app, and writes the changed rows stamped dirty, so the next sync sends them up.
  */
-class LaundryRepository(private val store: LocalStore) {
+class LaundryRepository private constructor(
+    private val active: () -> LocalStore,
+    private val activeState: StateFlow<LaundryState>,
+    // Multi-shop (data/shops): every shop's store; null = one shop only (tests).
+    private val dir: ShopDirectory?,
+) {
+    constructor(store: LocalStore) : this({ store }, store.state, null)
+    constructor(dir: ShopDirectory) : this({ dir.current }, dir.state, dir)
 
-    val state: StateFlow<LaundryState> get() = store.state
+    /** The shop on screen's store. */
+    private val store: LocalStore get() = active()
+
+    /** Staff (1.0.20): reserved order / customer numbers in a shop several phones work in. */
+    var idPool: IdPool? = null
+    private fun reserved(kind: String): Int? = idPool?.take(dir?.activeId?.value ?: MAIN_SHOP, kind)
+
+    val state: StateFlow<LaundryState> get() = activeState
 
     /** Ledger ts values are minted here; pulled rows may carry higher ones. */
     private var tsCounter = 100_000L
@@ -374,11 +390,11 @@ class LaundryRepository(private val store: LocalStore) {
             return@tx editId to null
         }
         val s = shop ?: error("No shop")
-        var n = s.nextCust
+        var n = reserved("customer")?.takeIf { !customers.containsKey("c$it") } ?: s.nextCust
         while (customers.containsKey("c$n")) n++
         val id = "c$n"
         putCustomer(Customer(id, name, phone, address, 0, "—", 9).toEntity())
-        putShop(s.copy(nextCust = n + 1, dirty = true, updatedAt = SyncClock.now()))
+        putShop(s.copy(nextCust = maxOf(s.nextCust, n + 1), dirty = true, updatedAt = SyncClock.now()))
         if (oldBaaki > 0) putLedger(mkEntry(id, LedgerKind.OLD, oldBaaki))
         id to CmdResult(
             if (oldBaaki > 0) tr("{name} added with {amount} baaki", "name" to name, "amount" to money(oldBaaki)) else tr("{name} added", "name" to name),
@@ -433,7 +449,8 @@ class LaundryRepository(private val store: LocalStore) {
     }
 
     /** Orders made, deleted ones included (the free-order allowance: deleting never frees a slot). */
-    fun freeLimitOrderCount(): Int = store.current.orders.size
+    fun freeLimitOrderCount(): Int =
+        dir?.let { d -> d.list().filter { it.staff == null }.sumOf { d.db(it.id).current.orders.size } } ?: store.current.orders.size
 
     // ---------------- expenses ----------------
 
@@ -504,7 +521,7 @@ class LaundryRepository(private val store: LocalStore) {
         }
 
         val s = shop ?: error("No shop")
-        var id = s.nextOrder
+        var id = reserved("order")?.takeIf { !orders.containsKey(it) } ?: s.nextOrder
         while (orders.containsKey(id)) id++
         val status = if (pickup == Route.SHOP) OrderStatus.RECEIVED else OrderStatus.CREATED
         var order = Order(
@@ -630,8 +647,36 @@ class LaundryRepository(private val store: LocalStore) {
 
     fun refreshTsCounter() = Unit
     fun onboardingStep(): String = store.current.shop?.onboardingStep ?: ""
-    fun stateOnce(@Suppress("UNUSED_PARAMETER") shopId: String): LaundryState = state.value
     fun liveOrderCount(): Int = state.value.orders.size
-    fun billPhoneOf(@Suppress("UNUSED_PARAMETER") shopId: String): String = state.value.shop.phone
+
+    // ---------------- multi-shop (data/shops) ----------------
+
+    private fun storeOf(shopId: String): LocalStore = dir?.db(shopId) ?: store
+
+    /** Any shop's data, read once. */
+    fun stateOnce(shopId: String): LaundryState = storeOf(shopId).current.toState()
+
+    /** A shop's number on its bills — its own, else the login number ("" before the shop exists here). */
+    fun billPhoneOf(shopId: String): String = storeOf(shopId).current.shop?.let { it.billPhone.ifBlank { it.phone } }.orEmpty()
+
+    fun hasOrders(): Boolean = store.current.orders.values.any { !it.deleted }
+    fun currentShopName(): String? = store.current.shop?.name
+
+    /**
+     * A new shop starts from the shop on screen: its services and bill details (not its address,
+     * counters from the start, its own [billPhone] if given), set up already. Android's seedShop.
+     */
+    suspend fun seedShop(shopId: String, name: String, billPhone: String? = null) {
+        val from = store.current
+        val now = SyncClock.now()
+        val base = from.shop ?: ShopEntity(1, name, "", SeedData.shop.expressPct, 1001, 1)
+        val shopRow = base.copy(
+            name = name, address = "", nextOrder = 1001, nextCust = 1,
+            billPhone = billPhone ?: base.billPhone,
+            onboardingStep = "done", updatedAt = now, dirty = true,
+        )
+        val services = from.services.values.filter { !it.deleted }.associate { it.id to it.copy(updatedAt = now, dirty = true) }
+        storeOf(shopId).update { d -> d.copy(shop = shopRow, services = d.services + services) }
+    }
 }
 typealias Snapshot = com.dailyworks.apnalaundry.data.local.StoreData

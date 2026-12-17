@@ -6,6 +6,10 @@ import com.dailyworks.apnalaundry.data.Prefs
 import com.dailyworks.apnalaundry.data.local.LocalStore
 import com.dailyworks.apnalaundry.data.remote.AuthApi
 import com.dailyworks.apnalaundry.data.remote.TokenManager
+import com.dailyworks.apnalaundry.data.shops.ShopDirectory
+import com.dailyworks.apnalaundry.data.shops.ShopsRepository
+import com.dailyworks.apnalaundry.data.staff.StaffRepository
+import com.dailyworks.apnalaundry.data.sync.IdPool
 import com.dailyworks.apnalaundry.data.sync.SyncApi
 import com.dailyworks.apnalaundry.data.sync.SyncManager
 import io.ktor.client.HttpClient
@@ -31,10 +35,19 @@ class AppGraph(
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val authApi = AuthApi(client)
     val tokens = TokenManager(prefs, authApi)
-    val syncApi = SyncApi(client, tokens)
-    val repo = LaundryRepository(store)
-    val sync = SyncManager(prefs, syncApi, store)
-    val auth = AuthRepository(authApi, prefs, sync, repo)
+    /** Multi-shop: every shop's store ([store] is the main one) and which one is on screen. */
+    val shops = ShopDirectory(prefs, store)
+    val syncApi = SyncApi(client, tokens, shops = shops)
+    val repo = LaundryRepository(shops)
+    /** Staff (1.0.20): reserved order / customer numbers. */
+    val idPool = IdPool(prefs, syncApi, shops).also { repo.idPool = it }
+    val sync = SyncManager(prefs, syncApi, shops, idPool)
+    val shopsRepo = ShopsRepository(syncApi, shops, repo, prefs)
+    val staff = StaffRepository(client, tokens, shops, prefs)
+    val auth = AuthRepository(authApi, prefs, sync, repo, shops, shopsRepo)
+
+    /** Staff (1.0.20): a phone that is only someone's staff — no account of its own (no billing, no shop list). */
+    val staffOnly: Boolean get() = shops.list().firstOrNull()?.staff != null
 
     private val _syncing = MutableStateFlow(false)
     /** A sync is running (the Home header shows it). */
@@ -73,6 +86,7 @@ class AppGraph(
 
     /** The plan + free orders, saved for the order limit (offline it keeps the last answer). */
     suspend fun refreshBilling() {
+        if (staffOnly) return
         val s = runCatching { syncApi.billingStatus() }.getOrNull() ?: return
         if (!s.success) return
         prefs.edit { it.copy(subscriptionActive = s.hasAccess, freeOrders = s.freeOrders) }

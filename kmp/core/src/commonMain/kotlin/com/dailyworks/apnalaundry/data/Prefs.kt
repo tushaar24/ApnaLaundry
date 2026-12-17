@@ -44,7 +44,26 @@ data class PrefsData(
     val tourOrder: Int? = null,
     val guideNewShop: Boolean = false,
     val firstOrderPaywallShown: Boolean = false,
+    // ---- multi-shop + staff (data/shops, data/sync/IdPool) ----
+    /** The shop list (JSON of List<ShopRef>, see ShopDirectory); null = just the main shop. */
+    val shops: String? = null,
+    /** The shop on screen. */
+    val activeShop: String = MAIN_SHOP,
+    /** Each extra shop's sync positions (the main shop keeps syncCheckpoint / syncSeq / fullPullDone). */
+    val shopSync: Map<String, ShopSyncPos> = emptyMap(),
+    /** Staff: reserved number blocks, "<shop>|<kind>" -> [next, end]. */
+    val idBlocks: Map<String, List<Int>> = emptyMap(),
+    /** Staff: the owner's shops that have staff (they number from reserved blocks then). */
+    val shopsWithStaff: Set<String> = emptySet(),
+    /** Staff: the server's experiments.staff — Settings shows Staff instead of "Coming later". */
+    val staffEnabled: Boolean = false,
+    /** Staff: show the once-only "Welcome — you're staff at …" card on Home. */
+    val staffWelcomePending: Boolean = false,
 )
+
+/** One extra shop's sync positions (multi-shop). */
+@Serializable
+data class ShopSyncPos(val checkpoint: Long = 0, val seq: Long = 0, val fullPullDone: Boolean = false)
 
 /** Orders a shop can have without a plan, unless the server says more (same as Android). */
 const val DEFAULT_FREE_ORDERS = 5
@@ -77,7 +96,7 @@ class Prefs(private val fileName: String? = "prefs.json") {
     val customerFlow: Flow<String?> = flowOf(null)          // legacy flow
     val servicesSetup: Flow<String?> = flowOf(null)         // sample services
     val billContactsAsk: Flow<String?> = flowOf(null)
-    val staffEnabled: Flow<Boolean> = flowOf(false)
+    val staffEnabled: Flow<Boolean> get() = field { it.staffEnabled }
     val leadsEnabled: Flow<Boolean> = flowOf(false)
     val assistantOn: Flow<Boolean> = flowOf(false)
     val shopDownloadPending: Flow<Boolean> = flowOf(false)
@@ -102,7 +121,44 @@ class Prefs(private val fileName: String? = "prefs.json") {
 
     fun clearCredentials() = edit { it.copy(accessToken = null, accessExpiresAt = 0, refreshToken = null) }
 
-    fun resetSyncState() = edit { it.copy(syncCheckpoint = 0, syncSeq = 0, fullPullDone = false) }
+    fun resetSyncState() = edit {
+        it.copy(syncCheckpoint = 0, syncSeq = 0, fullPullDone = false, shopSync = emptyMap(), idBlocks = emptyMap(), shopsWithStaff = emptySet())
+    }
+
+    // ---- multi-shop + staff (the Android app's per-shop Prefs keys) ----
+    val shopsJson: Flow<String?> get() = field { it.shops }
+    val activeShop: Flow<String> get() = field { it.activeShop }
+    val staffWelcomePending: Flow<Boolean> get() = field { it.staffWelcomePending }
+    fun setShops(json: String) = edit { it.copy(shops = json) }
+    fun setActiveShop(id: String) = edit { it.copy(activeShop = id) }
+    fun setStaffEnabled(v: Boolean) = edit { it.copy(staffEnabled = v) }
+    fun setStaffWelcomePending(v: Boolean) = edit { it.copy(staffWelcomePending = v) }
+
+    /** [shop]'s sync positions (the main shop's are the original fields). */
+    fun syncPos(shop: String): ShopSyncPos = current.let {
+        if (shop == MAIN_SHOP) ShopSyncPos(it.syncCheckpoint, it.syncSeq, it.fullPullDone) else it.shopSync[shop] ?: ShopSyncPos()
+    }
+
+    fun setSyncPos(shop: String, pos: ShopSyncPos) = edit {
+        if (shop == MAIN_SHOP) it.copy(syncCheckpoint = pos.checkpoint, syncSeq = pos.seq, fullPullDone = pos.fullPullDone)
+        else it.copy(shopSync = it.shopSync + (shop to pos))
+    }
+
+    fun idBlock(shop: String, kind: String): Pair<Int, Int>? =
+        current.idBlocks["$shop|$kind"]?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+
+    fun setIdBlock(shop: String, kind: String, next: Int, end: Int) = edit { it.copy(idBlocks = it.idBlocks + ("$shop|$kind" to listOf(next, end))) }
+    fun shopHasStaff(shop: String): Boolean = shop in current.shopsWithStaff
+    fun setShopHasStaff(shop: String, v: Boolean) = edit { it.copy(shopsWithStaff = if (v) it.shopsWithStaff + shop else it.shopsWithStaff - shop) }
+
+    /** One shop leaves this phone (deleted, or a removed staff shop): everything saved for it goes. */
+    fun clearShopState(shop: String) = edit {
+        it.copy(
+            shopSync = it.shopSync - shop,
+            idBlocks = it.idBlocks.filterKeys { k -> !k.startsWith("$shop|") },
+            shopsWithStaff = it.shopsWithStaff - shop,
+        )
+    }
 
     /** Logout: everything but this phone's own settings (language, device id). */
     fun logoutAndReset() = edit { PrefsData(language = it.language, deviceId = it.deviceId) }

@@ -80,10 +80,15 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
     // Staff (1.0.20): shown when the server turns it on for this owner (experiments.staff).
     val prefs: com.dailyworks.apnalaundry.data.Prefs = org.koin.compose.koinInject()
     val staffOn by prefs.staffEnabled.collectAsStateWithLifecycle(initialValue = false)
-    // iOS port: no staff accounts yet (staffOn is always false).
-    val staffList: List<com.dailyworks.apnalaundry.ui.screens.staff.StaffMember>? = null
+    val staffRepo: com.dailyworks.apnalaundry.data.staff.StaffRepository = org.koin.compose.koinInject()
+    val activeShop by shopVm.activeShopId.collectAsStateWithLifecycle()
+    // The row says who's there ("Ramesh, Suresh · 2 staff"); a failed load keeps "Add".
+    val staffList by staffRepo.staff.collectAsStateWithLifecycle()
     // Staff (1.0.20): in a shop worked as staff, Settings keeps only what staff may touch.
     val acc = com.dailyworks.apnalaundry.ui.screens.staff.LocalStaffAccess.current
+    LaunchedEffect(staffOn, activeShop, acc.isOwner) {
+        if (staffOn && acc.isOwner) { staffRepo.clear(); runCatching { staffRepo.refresh() } }
+    }
 
     Column(Modifier.fillMaxSize().background(Tokens.Bg).windowInsetsPadding(WindowInsets.systemBars)) {
         Column(

@@ -62,12 +62,19 @@ class LocalStore(private val fileName: String? = "shop-main.json") {
 
     val current: StoreData get() = _data.value
 
+    /** Kept on disk (false: in memory only, tests) — extra shops' stores follow the main one. */
+    val persistent: Boolean get() = fileName != null
+
+    /** Multi-shop: told the new screen state after every change (ShopDirectory follows the shop on screen). */
+    var listener: ((LaundryState) -> Unit)? = null
+
     /** Reads → changes → writes the whole store as one step; returns what [change] returns. */
     suspend fun <T> edit(change: (StoreData) -> Pair<StoreData, T>): T = mutex.withLock {
         val (next, result) = change(_data.value)
         if (next !== _data.value) {
             _data.value = next
             _state.value = next.toState()
+            listener?.invoke(_state.value)
             save(next)
         }
         result

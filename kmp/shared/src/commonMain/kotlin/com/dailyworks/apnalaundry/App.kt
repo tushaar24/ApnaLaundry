@@ -61,6 +61,10 @@ private val wired: Boolean by lazy {
     Di.put(ShopViewModel(g, Di.get()))
     Di.put(AuthViewModel(g.auth))
     Di.put(PaywallViewModel(g))
+    // Multi-shop + staff (data/shops, data/staff).
+    Di.put(g.shops)
+    Di.put(g.shopsRepo)
+    Di.put(g.staff)
     true
 }
 
