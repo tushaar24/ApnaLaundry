@@ -56,9 +56,19 @@ kotlin {
                 implementation(libs.ktor.client.mock)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.kotlinx.json)
+                // Compose UI tests that drive the real screens headless (desktopTest/ui).
+                implementation(libs.compose.ui.test)
+                implementation(compose.desktop.currentOs)
             }
         }
     }
+}
+
+// UI tests: never touch ~/.mylaundry-dev (they run in memory; any stray file lands here).
+tasks.withType<Test>().configureEach {
+    val dir = layout.buildDirectory.dir("tmp/ui-test-data").get().asFile
+    environment("MYLAUNDRY_DATA_DIR", dir.absolutePath)
+    doFirst { dir.deleteRecursively(); dir.mkdirs() }
 }
 
 compose.resources {

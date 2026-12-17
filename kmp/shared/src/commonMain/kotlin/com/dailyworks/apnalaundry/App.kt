@@ -50,7 +50,16 @@ val appGraph: AppGraph by lazy { AppGraph() }
 
 /** The Android app's Koin graph, as plain singletons ([Di]): made once, before the first screen. */
 private val wired: Boolean by lazy {
-    val g = appGraph
+    wiredGraph ?: wire(appGraph)
+    true
+}
+
+/** The graph [wire] filled [Di] from (UI tests wire their own, in memory, before [App]). */
+internal var wiredGraph: AppGraph? = null
+    private set
+
+internal fun wire(g: AppGraph): AppGraph {
+    wiredGraph = g
     Di.put(g)
     Di.put<Prefs>(g.prefs)
     Di.put<LaundryRepository>(g.repo)
@@ -72,7 +81,7 @@ private val wired: Boolean by lazy {
     Di.put(g.leads)
     Di.put(g.deviceRegistrar)
     Di.put(com.dailyworks.apnalaundry.ui.screens.leads.LeadsViewModel(g.leads))
-    true
+    return g
 }
 
 /** Same cap as Android's MainActivity: very large system text breaks the layouts. */
@@ -85,7 +94,7 @@ fun App() {
     remember { wired }
     var langReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        Languages.load(AppLanguage.of(appGraph.prefs.current.language) ?: AppLanguage.EN)
+        Languages.load(AppLanguage.of((wiredGraph ?: appGraph).prefs.current.language) ?: AppLanguage.EN)
         langReady = true
     }
     val d = LocalDensity.current
