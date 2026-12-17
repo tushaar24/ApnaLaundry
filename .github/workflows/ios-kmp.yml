@@ -2,7 +2,7 @@
 #  - logic: the shared code's unit tests on Linux (money maths, GST, sync, login, orders, khata)
 #  - ios: the same tests on an iPhone simulator, then the app itself for the simulator,
 #    uploaded as an artifact (MyLaundry-simulator) — the build Revyl or a Mac's simulator installs.
-# Runs on pushes / PRs that touch kmp/, and by hand (Actions → "iOS app (KMP)" → Run workflow).
+# The Linux job runs on pushes / PRs that touch kmp/; the macOS job only by hand (Actions → "iOS app (KMP)" → Run workflow).
 name: iOS app (KMP)
 
 on:
@@ -45,6 +45,9 @@ jobs:
   ios:
     name: iOS simulator tests + app build (macOS)
     runs-on: macos-15
+    # Mac minutes are paid: this job runs only when started by hand (Actions → "iOS app (KMP)" →
+    # Run workflow). Store/TestFlight builds go through Xcode Cloud instead.
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
