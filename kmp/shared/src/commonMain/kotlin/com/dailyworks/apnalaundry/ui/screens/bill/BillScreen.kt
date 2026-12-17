@@ -243,8 +243,8 @@ fun BillScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: Int, fro
     }
 }
 
-/** Thermal (Bluetooth) bill / tag printing — Android only; the iOS port hides its actions. */
-internal const val PRINTING_SUPPORTED = false
+/** Thermal (Bluetooth) bill / tag printing: on iPhone over Bluetooth LE (print/ThermalPrinters). */
+internal const val PRINTING_SUPPORTED = true
 
 private fun routeLine(pickup: Route, delivery: Route): String = when {
     pickup == Route.HOME && delivery == Route.HOME -> tr("Picked up from home → deliver to home")

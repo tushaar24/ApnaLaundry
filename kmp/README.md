@@ -32,10 +32,13 @@ Requests carry `x-laundry-client: ios`.
 - Earnings (today / 7 / 30 days), Rates (prices, items, services), Shop details
   (bill phone, address, GSTIN, UPI id, express %), Settings (language, sync state, logout).
 - Offline first: everything works offline and syncs every minute and right after each change.
+- Printing bills and laundry tags on a Bluetooth thermal printer (58 / 80 mm, ESC/POS raster) over
+  Bluetooth LE (`shared/.../print/`): iPhones can't use classic Bluetooth serial, so the printer
+  must also speak BLE. Not yet tried on a real printer.
 
 Not yet on iOS: buying a plan (needs Apple In-App Purchase — over the free orders the app says
 "Plan needed"; a plan bought on Android / the website works), staff logins, multiple shops,
-printing, bill picture / PDF, the assistant, leads, push notifications, analytics SDKs.
+bill picture / PDF, the assistant, leads, push notifications, analytics SDKs.
 
 ## Build and test in the cloud (no Mac)
 
