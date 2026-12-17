@@ -39,11 +39,12 @@ printing, bill picture / PDF, the assistant, leads, push notifications, analytic
 
 ## Build and test in the cloud (no Mac)
 
-`.github/workflows/ios-kmp.yml` runs on every push that touches `kmp/` (or by hand:
-Actions → "iOS app (KMP)" → Run workflow):
+`.github/workflows/ios-kmp.yml` has two jobs. Only the Linux one runs on pushes that touch `kmp/`;
+the macOS one uses paid Mac minutes, so it runs only by hand (Actions → "iOS app (KMP)" → Run
+workflow). App Store / TestFlight builds go through Xcode Cloud.
 
 1. **logic** (Linux): `./gradlew :core:jvmTest` + the Compose UI compiles.
-2. **ios** (macOS runner): the same tests on an iPhone simulator
+2. **ios** (macOS runner, manual only): the same tests on an iPhone simulator
    (`:core:iosSimulatorArm64Test`), then `xcodebuild` for the simulator. The app is uploaded
    as the artifact **MyLaundry-simulator** (`MyLaundry-simulator.zip` = `MyLaundry.app`) —
    that's the build to upload to Revyl (iOS simulator build) or drag onto a Mac's simulator.
