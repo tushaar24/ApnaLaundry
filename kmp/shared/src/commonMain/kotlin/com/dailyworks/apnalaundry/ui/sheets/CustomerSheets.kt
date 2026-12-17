@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import com.dailyworks.apnalaundry.data.PhoneContacts
 import com.dailyworks.apnalaundry.data.PhoneContact
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -65,11 +65,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.core.content.ContextCompat
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.rememberLauncherForActivityResult
-import android.content.pm.PackageManager
-import android.Manifest
 import kotlin.math.max
 
 @Composable
@@ -90,7 +85,7 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
     val flow by vm.customerFlow.collectAsStateWithLifecycle()
 
     // ── analytics: what happens inside the sheet, and how it ends ──
-    val openedAt = remember { System.currentTimeMillis() }
+    val openedAt = remember { com.dailyworks.apnalaundry.core.Platform.nowMs() }
     val edited = remember { mutableSetOf<String>() }
     var how by remember { mutableStateOf("dismissed") } // saved | used_existing | dismissed
     var method by remember { mutableStateOf<String?>(null) } // where the saved number came from
@@ -100,7 +95,7 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
     var showWhyBlocked by remember { mutableStateOf(false) } // a tap on the greyed Save: say what's missing
     var phoneTrimLogged by remember { mutableStateOf(false) }
     val mode = if (editing) "edit" else "new"
-    fun secs() = (System.currentTimeMillis() - openedAt) / 1000
+    fun secs() = (com.dailyworks.apnalaundry.core.Platform.nowMs() - openedAt) / 1000
     fun missing(): String = when {
         name.trim().isEmpty() -> "name"
         phone.isEmpty() -> "phone_empty"
@@ -159,31 +154,9 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
     var picking by remember { mutableStateOf(false) }
     fun fill(c: PhoneContact) { step("contact_picked"); name = c.name; phone = c.phone; pickedPhone = c.phone; picking = false }
     val savedPhones = remember(state.customers) { state.customers.map { it.phone }.toSet() }
-    // Permission refused: Android's own contact picker needs none.
-    val systemPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-        if (uri == null) { step("contact_none"); Analytics.customerContactsClosed("system", null, false); return@rememberLauncherForActivityResult }
-        scope.launch {
-            val c = PhoneContacts.fromPickerUri(context, uri)
-            Analytics.customerContactPicked("system", ok = c != null, alreadySaved = c != null && c.phone in savedPhones)
-            c?.let(::fill) ?: run { step("contact_no_mobile"); vm.showInfo(tr("That contact has no 10-digit mobile number")) }
-        }
-    }
-    val contactsAskedAt = remember { LongArray(1) }
-    val askContacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        Analytics.contactsPermissionAnswered(granted, "customer_sheet", form.ctx, android.os.SystemClock.elapsedRealtime() - contactsAskedAt[0])
-        if (granted) picking = true else systemPicker.launch(null)
-    }
-    fun chooseFromContacts() {
-        contactsTapped = true
-        step("contacts")
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-        Analytics.customerContactsTapped(if (granted) "granted" else "asking")
-        if (granted) picking = true else {
-            contactsAskedAt[0] = android.os.SystemClock.elapsedRealtime()
-            Analytics.contactsPermissionAsked("customer_sheet", form.ctx)
-            askContacts.launch(Manifest.permission.READ_CONTACTS)
-        }
-    }
+    scope.hashCode(); context.hashCode()
+    // iOS port: no phone-book access yet, so the contacts button is hidden (CONTACTS_ON).
+    fun chooseFromContacts() { contactsTapped = true; step("contacts"); picking = true }
     if (picking) {
         ContactPickerSheet(
             state,
@@ -207,7 +180,7 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
                     CustomerFlow.AUTO_SHEET, CustomerFlow.TAP_TO_ADD -> TourSteps.customerFormAddressOptional
                 },
             )
-            if (!editing) {
+            if (!editing && CONTACTS_ON) {
                 Row(
                     Modifier.fillMaxWidth().height(48.dp).rounded(14.dp).background(Tokens.BlueLight).tap { chooseFromContacts() },
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
@@ -301,7 +274,7 @@ fun AddressFormSheet(state: LaundryState, form: ActiveSheet.AddressForm, vm: Sho
     val c = state.customers.firstOrNull { it.id == form.custId } ?: return
     var address by remember { mutableStateOf(c.address) }
     val tour by vm.tour.collectAsStateWithLifecycle()
-    val openedAt = remember { System.currentTimeMillis() }
+    val openedAt = remember { com.dailyworks.apnalaundry.core.Platform.nowMs() }
     var how by remember { mutableStateOf("dismissed") }
     var edited by remember { mutableStateOf(false) }
     var blockedTaps by remember { mutableIntStateOf(0) }
@@ -313,7 +286,7 @@ fun AddressFormSheet(state: LaundryState, form: ActiveSheet.AddressForm, vm: Sho
     DisposableEffect(Unit) {
         onDispose {
             Analytics.addressSheetClosed(
-                form.trigger, how, (System.currentTimeMillis() - openedAt) / 1000, edited, address.isNotBlank(), blockedTaps,
+                form.trigger, how, (com.dailyworks.apnalaundry.core.Platform.nowMs() - openedAt) / 1000, edited, address.isNotBlank(), blockedTaps,
                 focused = focused, keyboardShown = keyboardShown,
             )
         }
@@ -444,3 +417,6 @@ fun AddOldBaakiSheet(state: LaundryState, custId: String, vm: ShopViewModel, onD
         }
     }
 }
+
+/** iOS port: the phone's contacts can't be read yet. */
+private const val CONTACTS_ON = false

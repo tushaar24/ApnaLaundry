@@ -249,7 +249,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNotchedBar() {
     val r = ASK_SIZE.toPx() / 2f + NOTCH_GAP.toPx()
     val s = NOTCH_SHOULDER.toPx()
     val d = 25.0 // degrees: where the shoulders meet the notch
-    val rad = Math.toRadians(d)
+    val rad = d * kotlin.math.PI / 180.0
     val ax = (cx - r * kotlin.math.cos(rad)).toFloat()
     val bx = (cx + r * kotlin.math.cos(rad)).toFloat()
     val y = (r * kotlin.math.sin(rad)).toFloat()

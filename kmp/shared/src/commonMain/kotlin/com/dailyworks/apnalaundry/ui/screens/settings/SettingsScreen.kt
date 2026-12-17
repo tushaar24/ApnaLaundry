@@ -49,13 +49,13 @@ import com.dailyworks.apnalaundry.ui.components.tap
 import com.dailyworks.apnalaundry.ui.nav.AppNavigator
 import com.dailyworks.apnalaundry.ui.screens.paywall.PaywallViewModel
 import com.dailyworks.apnalaundry.ui.theme.Tokens
-import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import com.dailyworks.apnalaundry.ui.components.OutlineButton
 import com.dailyworks.apnalaundry.ui.components.PrimaryButton
 import com.dailyworks.apnalaundry.ui.components.callSupport
@@ -80,15 +80,10 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
     // Staff (1.0.20): shown when the server turns it on for this owner (experiments.staff).
     val prefs: com.dailyworks.apnalaundry.data.Prefs = org.koin.compose.koinInject()
     val staffOn by prefs.staffEnabled.collectAsStateWithLifecycle(initialValue = false)
-    val staffRepo: com.dailyworks.apnalaundry.data.staff.StaffRepository = org.koin.compose.koinInject()
-    val shopDir: com.dailyworks.apnalaundry.data.shops.ShopDirectory = org.koin.compose.koinInject()
-    val activeShop by shopDir.activeId.collectAsStateWithLifecycle()
-    val staffList by staffRepo.staff.collectAsStateWithLifecycle()
+    // iOS port: no staff accounts yet (staffOn is always false).
+    val staffList: List<com.dailyworks.apnalaundry.ui.screens.staff.StaffMember>? = null
     // Staff (1.0.20): in a shop worked as staff, Settings keeps only what staff may touch.
     val acc = com.dailyworks.apnalaundry.ui.screens.staff.LocalStaffAccess.current
-    LaunchedEffect(staffOn, activeShop, acc.isOwner) {
-        if (staffOn && acc.isOwner) { staffRepo.clear(); runCatching { staffRepo.refresh() } }
-    }
 
     Column(Modifier.fillMaxSize().background(Tokens.Bg).windowInsetsPadding(WindowInsets.systemBars)) {
         Column(

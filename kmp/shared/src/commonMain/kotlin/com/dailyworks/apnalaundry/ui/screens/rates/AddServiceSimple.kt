@@ -180,7 +180,7 @@ fun AddServiceSimplePage(existing: List<Service>, onAdd: (Service) -> Unit, onBa
                 val weight = mode == PricingMode.WEIGHT
                 onAdd(
                     Service(
-                        id = "s${System.currentTimeMillis()}", name = name.trim(), mode = mode,
+                        id = "s${com.dailyworks.apnalaundry.core.Platform.nowMs()}", name = name.trim(), mode = mode,
                         ratePerKg = if (weight) (rateText.toIntOrNull() ?: 0) else null,
                         minKg = if (weight) (minText.toDoubleOrNull() ?: 0.0) else null,
                         readyInDays = null, lockedToPiece = false,

@@ -49,7 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -734,9 +734,9 @@ private fun searchResults(state: LaundryState, query: String, pickup: Boolean): 
     )
 }
 
-private fun dial(context: android.content.Context, o: Order, state: LaundryState) {
+private fun dial(context: com.dailyworks.apnalaundry.platform.Context, o: Order, state: LaundryState) {
     val c = Selectors.customer(state, o.custId)
-    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:+91${c.phone}"))) }
+    context.dial("+91${c.phone}")
 }
 
 /** Where [id]'s card sits in the list as Home builds it (search bar, pending, day), or null if it's not there. */

@@ -42,8 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -192,7 +191,7 @@ fun ExpenseFormScreen(shopVm: ShopViewModel, navigator: AppNavigator, id: String
                 done = true
                 // No category picked: Other.
                 val x = initial.copy(amt = amt, category = category.ifBlank { ExpenseCategory.OTHER.key }, date = date, note = note.trim())
-                shopVm.saveExpense(if (isNew) x.copy(id = shopVm.newExpenseId(), ts = System.currentTimeMillis()) else x, isNew, category.isNotBlank())
+                shopVm.saveExpense(if (isNew) x.copy(id = shopVm.newExpenseId(), ts = com.dailyworks.apnalaundry.core.Platform.nowMs()) else x, isNew, category.isNotBlank())
                 navigator.back()
             }
         }
@@ -293,7 +292,7 @@ private fun CategorySheet(
     val commonShown = common.filter { matches(it.first, it.third) }
     val exact = q.isNotEmpty() && (own + common).any { it.third.equals(q, ignoreCase = true) || it.first == ExpenseCategory.keyFor(q) }
     // Title and handle take the rest: the whole sheet is about half the screen.
-    val listHeight = (LocalConfiguration.current.screenHeightDp * 0.5f - 130f).coerceAtLeast(220f).dp
+    val listHeight = (with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp().value } * 0.5f - 130f).coerceAtLeast(220f).dp
 
     fun pick(key: String, how: String) {
         if (how == "picked") Analytics.expenseCategoryPicked(mode, key, ExpenseCategory.known(key) == null, q.isNotEmpty())

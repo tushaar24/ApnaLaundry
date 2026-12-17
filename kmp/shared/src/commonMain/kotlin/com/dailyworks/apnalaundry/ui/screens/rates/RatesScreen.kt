@@ -335,7 +335,7 @@ private fun AddServicePage(existing: List<Service>, onAdd: (Service) -> Unit, on
     var draft by remember {
         mutableStateOf(
             Service(
-                id = "s${System.currentTimeMillis()}", name = "", mode = PricingMode.PIECE,
+                id = "s${com.dailyworks.apnalaundry.core.Platform.nowMs()}", name = "", mode = PricingMode.PIECE,
                 ratePerKg = null, minKg = null, readyInDays = null, lockedToPiece = false,
                 items = baseItems, sortOrder = existing.size,
             )

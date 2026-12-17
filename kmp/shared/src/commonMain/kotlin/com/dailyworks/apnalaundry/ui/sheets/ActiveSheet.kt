@@ -74,8 +74,7 @@ fun SheetHost(
         is ActiveSheet.Receive -> ReceivePaymentSheet(state, active.custId, vm, onDismiss)
         is ActiveSheet.AddOld -> AddOldBaakiSheet(state, active.custId, vm, onDismiss)
         is ActiveSheet.BillView -> BillViewSheet(state, active.orderId, vm, onDismiss)
-        is ActiveSheet.PrintTags -> PrintTagsSheet(state, active.orderId, active.from, vm, onDismiss)
-        is ActiveSheet.PrintBill -> PrintTagsSheet(state, active.orderId, active.from, vm, onDismiss, bill = true)
+        is ActiveSheet.PrintTags, is ActiveSheet.PrintBill -> onDismiss() // no printing on iOS yet
         is ActiveSheet.Share -> ShareSummarySheet(active.text, vm, onDismiss)
         is ActiveSheet.Shops -> com.dailyworks.apnalaundry.ui.screens.shops.ShopsSheet(vm, navigator, active.from, onDismiss)
     }

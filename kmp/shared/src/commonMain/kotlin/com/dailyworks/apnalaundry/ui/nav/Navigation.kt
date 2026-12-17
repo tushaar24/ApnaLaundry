@@ -44,7 +44,7 @@ class AppNavigator(val nav: NavHostController) {
     fun openRates(from: String) = push("rates/$from")
     // query: the customer search pre-filled (Home "New order for …").
     fun openNewOrder(editId: Int? = null, custId: String? = null, from: String = "home", query: String = "") =
-        push("new?edit=${editId ?: -1}&cust=${custId ?: ""}&from=$from&q=${android.net.Uri.encode(query)}")
+        push("new?edit=${editId ?: -1}&cust=${custId ?: ""}&from=$from&q=${com.dailyworks.apnalaundry.core.urlEncode(query)}")
     fun openBill(orderId: Int, from: String = "home") = push("bill/$orderId?from=$from")
     fun openOrder(orderId: Int, from: String = "home") = push("order/$orderId?from=$from")
     fun openCustomer(custId: String, from: String = "customers") = push("customer/$custId?from=$from")
@@ -55,14 +55,14 @@ class AppNavigator(val nav: NavHostController) {
     /** Expenses (1.0.19); [from] = settings | earnings | earnings_card | push. */
     fun openExpenses(from: String) = push("expenses?from=$from")
     /** Add an expense ([id] empty) or change one — a page of its own. */
-    fun openExpense(id: String) = push("expense?id=${android.net.Uri.encode(id)}")
+    fun openExpense(id: String) = push("expense?id=${com.dailyworks.apnalaundry.core.urlEncode(id)}")
     /** Staff (1.0.20): the shop's staff list, one member (7-day log), add ([id] empty) / edit. */
     fun openStaff(from: String) = push("staff?from=$from")
-    fun openStaffMember(id: String) = push("staff-member/${android.net.Uri.encode(id)}")
-    fun openStaffForm(id: String) = push("staff-form?id=${android.net.Uri.encode(id)}")
+    fun openStaffMember(id: String) = push("staff-member/${com.dailyworks.apnalaundry.core.urlEncode(id)}")
+    fun openStaffForm(id: String) = push("staff-form?id=${com.dailyworks.apnalaundry.core.urlEncode(id)}")
     /** Get customers (1.0.22); [from] = settings | home_card | push. */
     fun openLeads(from: String) = push("leads?from=$from")
-    fun openLead(id: String, from: String) = push("lead/${android.net.Uri.encode(id)}?from=$from")
+    fun openLead(id: String, from: String) = push("lead/${com.dailyworks.apnalaundry.core.urlEncode(id)}?from=$from")
 
     /**
      * Opens a screen — once. A double tap on a slow phone (or a tap on the
@@ -70,7 +70,7 @@ class AppNavigator(val nav: NavHostController) {
      * landed on a copy of it. The same route again within 700ms is ignored.
      */
     private fun push(route: String) {
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = com.dailyworks.apnalaundry.core.Platform.nowMs()
         if (route == lastRoute && now - lastAt < 700) return
         lastRoute = route; lastAt = now
         nav.navigate(route)
@@ -111,6 +111,3 @@ class AppNavigator(val nav: NavHostController) {
         popUpTo(0) { inclusive = true }
     }
 }
-
-fun NavController.argInt(key: String, default: Int = -1): Int =
-    currentBackStackEntry?.arguments?.getString(key)?.toIntOrNull() ?: default

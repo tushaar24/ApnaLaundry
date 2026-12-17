@@ -33,7 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import com.dailyworks.apnalaundry.ui.screens.bill.rememberContactsCheck
 import com.dailyworks.apnalaundry.ui.screens.bill.sendBillOnWhatsApp
 import com.dailyworks.apnalaundry.ui.screens.bill.shareBillPdf

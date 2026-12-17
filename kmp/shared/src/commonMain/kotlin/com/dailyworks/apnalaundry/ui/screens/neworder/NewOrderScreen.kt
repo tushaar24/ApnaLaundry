@@ -50,20 +50,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Locale
+import com.dailyworks.apnalaundry.platform.Context
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.data.experiments.CustomerFlow
@@ -175,7 +168,7 @@ fun NewOrderScreen(
     var saveBlockedTaps by remember { mutableIntStateOf(0) }
     var addressSheetOpened by remember { mutableStateOf(false) }
     var searchLogged by remember { mutableStateOf(false) }
-    val openedAt = remember { System.currentTimeMillis() }
+    val openedAt = remember { com.dailyworks.apnalaundry.core.Platform.nowMs() }
     val entryPoint = if (presetCustId != null) "customer" else if (from == "empty_home" || from == "push") from else "home"
     LaunchedEffect(active) {
         when (val a = active) {
@@ -370,14 +363,13 @@ fun NewOrderScreen(
             entryPoint = entryPoint, isEdit = editId != null, stage = stage,
             customerSet = cust != null, customerAdded = custAdded, customerFormOpened = custFormOpened,
             clothesAdded = !empty, pieces = pieces, kg = kg, total = grand,
-            seconds = (System.currentTimeMillis() - openedAt) / 1000,
+            seconds = (com.dailyworks.apnalaundry.core.Platform.nowMs() - openedAt) / 1000,
             customerSheetOpens = custSheetOpens, saveBlockedTaps = saveBlockedTaps,
             addressNeeded = anyHome && cust != null && cust.address.isBlank(), addressSheetOpened = addressSheetOpened,
         )
     }
-    val activity = LocalContext.current.findActivity()
     DisposableEffect(Unit) {
-        onDispose { if (!saved && activity?.isChangingConfigurations != true) abandon() }
+        onDispose { if (!saved) abandon() }
     }
 
     // Back before the shop's first order: "Confused how to create an order?" with the
@@ -810,11 +802,6 @@ private fun NoServicesYet(onAdd: () -> Unit) {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 // The guide's steps on this screen.
 private const val TOUR_CUSTOMER = 0
@@ -962,12 +949,8 @@ private fun EditIcon(label: String, onClick: () -> Unit) {
 }
 
 
-private fun showTimePicker(context: Context, time24: String, onSet: (String) -> Unit) {
-    val parts = time24.split(":")
-    val h = parts.getOrNull(0)?.toIntOrNull() ?: 9
-    val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
-    TimePickerDialog(context, { _, hh, mm -> onSet(String.format(Locale.US, "%02d:%02d", hh, mm)) }, h, m, false).show()
-}
+private fun showTimePicker(context: Context, time24: String, onSet: (String) -> Unit) =
+    com.dailyworks.apnalaundry.platform.showTimePicker(context, time24, onSet)
 
 @Composable
 private fun BillLine(label: String, value: String, color: Color = Tokens.Ink) {

@@ -156,7 +156,7 @@ object Analytics {
 
     fun loggedIn(isNewUser: Boolean, needsSetup: Boolean) {
         // A date property, for "signed up in the last 7 days" segments and journeys.
-        if (isNewUser) updateProfile(mapOf("signup_date" to java.util.Date()))
+        if (isNewUser) updateProfile(mapOf("signup_date" to com.dailyworks.apnalaundry.core.AppDate.TODAY))
         track("Logged In", mapOf("is_new_user" to isNewUser, "needs_setup" to needsSetup))
     }
 

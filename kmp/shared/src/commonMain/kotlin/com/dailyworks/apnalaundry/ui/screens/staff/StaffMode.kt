@@ -10,3 +10,6 @@ val LocalStaffAccess = androidx.compose.runtime.compositionLocalOf { StaffAccess
 @Composable fun OwnerOnlyPage(title: String, onBack: () -> Unit) = Unit
 @Composable fun StaffStrip(access: StaffAccess, modifier: Modifier = Modifier) = Unit
 @Composable fun StaffHomeTop() = Unit
+
+/** A staff member as the Settings row lists them (iOS: never any). */
+data class StaffMember(val id: String, val name: String)

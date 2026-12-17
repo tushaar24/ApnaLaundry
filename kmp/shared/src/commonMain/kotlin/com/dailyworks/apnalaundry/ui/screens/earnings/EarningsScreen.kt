@@ -118,7 +118,7 @@ fun EarningsScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
     // Custom range: last 7 days until the owner picks their own.
     var customFrom by remember { mutableStateOf(AppDate.add(AppDate.TODAY, -6)) }
     var customTo by remember { mutableStateOf(AppDate.TODAY) }
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = com.dailyworks.apnalaundry.platform.LocalContext.current
     var active by remember { mutableStateOf<ActiveSheet?>(null) }
 
     // The guide, part 5: Sales, Money received, then the last card.
@@ -131,7 +131,7 @@ fun EarningsScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
 
     val today = AppDate.TODAY
     // Monday-start week and the 1st of this month, from today (like the web).
-    val weekStart = java.time.LocalDate.parse(today).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }.toString()
+    val weekStart = com.dailyworks.apnalaundry.core.AppDate.add(today, -(kotlinx.datetime.LocalDate.parse(today).dayOfWeek.ordinal))
     val monthStart = today.substring(0, 8) + "01"
     val inRange: (String) -> Boolean = when (period) {
         "week" -> { iso -> iso in weekStart..today }

@@ -447,7 +447,7 @@ class LaundryRepository(private val store: LocalStore) {
 
     // ---------------- new / edit order ----------------
 
-    data class SaveOrderResult(val orderId: Int, val toast: String?, val undo: StoreData?, val edited: Boolean)
+    data class SaveOrderResult(val orderId: Int, val toast: String?, val undo: StoreData?, val edited: Boolean, val goToBill: Boolean = false)
 
     /**
      * Creates or edits an order — the Android app's saveOrder, field for field: the order
@@ -629,6 +629,9 @@ class LaundryRepository(private val store: LocalStore) {
     }
 
     fun refreshTsCounter() = Unit
+    fun onboardingStep(): String = store.current.shop?.onboardingStep ?: ""
+    fun stateOnce(@Suppress("UNUSED_PARAMETER") shopId: String): LaundryState = state.value
+    fun liveOrderCount(): Int = state.value.orders.size
     fun billPhoneOf(@Suppress("UNUSED_PARAMETER") shopId: String): String = state.value.shop.phone
 }
 typealias Snapshot = com.dailyworks.apnalaundry.data.local.StoreData

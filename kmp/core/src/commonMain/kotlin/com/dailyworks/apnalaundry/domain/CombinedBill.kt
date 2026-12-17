@@ -5,8 +5,10 @@ import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.core.AppDate
 import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.ui.Selectors
-import java.time.LocalDate
-import java.time.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 /**
  * Combined bill: many orders of one customer on one bill, for customers who
@@ -42,13 +44,14 @@ object CombinedBill {
 
     /** Inclusive ISO [from, to] a chip covers, as of [today]. */
     fun range(preset: Preset, today: String, from: String = "", to: String = ""): Pair<String, String> {
-        val ym = YearMonth.from(LocalDate.parse(today))
+        val d = LocalDate.parse(today)
+        val first = LocalDate(d.year, d.month, 1)
         return when (preset) {
-            Preset.MONTH -> ym.atDay(1).toString() to today
-            Preset.LAST -> ym.minusMonths(1).let { it.atDay(1).toString() to it.atEndOfMonth().toString() }
+            Preset.MONTH -> first.toString() to today
+            Preset.LAST -> first.minus(DatePeriod(months = 1)).let { it.toString() to first.minus(DatePeriod(days = 1)).toString() }
             Preset.D7 -> AppDate.add(today, -6) to today
             Preset.D30 -> AppDate.add(today, -29) to today
-            Preset.CUSTOM -> from.ifBlank { ym.atDay(1).toString() } to to.ifBlank { today }
+            Preset.CUSTOM -> from.ifBlank { first.toString() } to to.ifBlank { today }
         }
     }
 
@@ -95,7 +98,7 @@ object CombinedBill {
     fun dayMonth(iso: String): String = AppDate.plain(iso).substringAfter(", ")
 
     /** "September 2026" */
-    fun monthName(iso: String): String = "${tr(MONTHS[LocalDate.parse(iso).monthValue - 1])} ${iso.take(4)}"
+    fun monthName(iso: String): String = "${tr(MONTHS[LocalDate.parse(iso).month.ordinal])} ${iso.take(4)}"
 
     /** "16 Sep 2026" */
     fun dayMonthYear(iso: String): String = "${dayMonth(iso)} ${iso.take(4)}"

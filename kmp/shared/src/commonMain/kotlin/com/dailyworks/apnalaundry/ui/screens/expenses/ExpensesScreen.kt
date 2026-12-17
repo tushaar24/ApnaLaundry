@@ -26,7 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import com.dailyworks.apnalaundry.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +78,7 @@ fun ExpensesScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String)
     }
 
     val today = AppDate.TODAY
-    val weekStart = java.time.LocalDate.parse(today).let { it.minusDays((it.dayOfWeek.value - 1).toLong()) }.toString()
+    val weekStart = com.dailyworks.apnalaundry.core.AppDate.add(today, -(kotlinx.datetime.LocalDate.parse(today).dayOfWeek.ordinal))
     val monthStart = today.substring(0, 8) + "01"
     val inRange: (String) -> Boolean = when (period) {
         "today" -> { iso -> iso == today }

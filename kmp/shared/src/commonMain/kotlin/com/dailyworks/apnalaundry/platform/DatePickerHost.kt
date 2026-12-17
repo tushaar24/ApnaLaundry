@@ -22,6 +22,33 @@ internal data class DateAsk(val seedIso: String, val minIso: String?, val maxIso
 
 internal object DatePickerRequests {
     var current by mutableStateOf<DateAsk?>(null)
+    var time by mutableStateOf<TimeAsk?>(null)
+}
+
+internal data class TimeAsk(val h: Int, val m: Int, val onSet: (String) -> Unit)
+
+/** Opens the time picker at [time24] ("HH:mm"); [onSet] gets the picked "HH:mm". */
+fun showTimePicker(context: Context, time24: String, onSet: (String) -> Unit) {
+    val parts = time24.split(":")
+    DatePickerRequests.time = TimeAsk(parts.getOrNull(0)?.toIntOrNull() ?: 9, parts.getOrNull(1)?.toIntOrNull() ?: 0, onSet)
+}
+
+@Composable
+private fun TimePickerHost() {
+    val ask = DatePickerRequests.time ?: return
+    val state = androidx.compose.material3.rememberTimePickerState(ask.h, ask.m, is24Hour = false)
+    val close = { DatePickerRequests.time = null }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = close,
+        confirmButton = {
+            TextButton(onClick = {
+                ask.onSet(state.hour.toString().padStart(2, '0') + ":" + state.minute.toString().padStart(2, '0'))
+                close()
+            }) { Text(tr("OK")) }
+        },
+        dismissButton = { TextButton(onClick = close) { Text(tr("Cancel")) } },
+        text = { androidx.compose.material3.TimePicker(state = state) },
+    )
 }
 
 private fun isoToUtcMs(iso: String): Long? =
@@ -33,6 +60,7 @@ private fun utcMsToIso(ms: Long): String =
 /** Put once at the app's root: shows the date picker that [showDatePicker] asked for. */
 @Composable
 fun DatePickerHost() {
+    TimePickerHost()
     val ask = DatePickerRequests.current ?: return
     val minMs = ask.minIso?.let(::isoToUtcMs)
     val maxMs = ask.maxIso?.let(::isoToUtcMs)
