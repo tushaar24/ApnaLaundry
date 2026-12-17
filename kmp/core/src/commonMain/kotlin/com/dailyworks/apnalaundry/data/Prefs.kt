@@ -68,6 +68,8 @@ data class PrefsData(
     val billContactsAsked: Boolean = false,
     val demoVideoUrl: String? = null,
     val tourMuted: Boolean = false,
+    // ---- Get customers (leads): the server's experiments.leads (Settings entry, Home card) ----
+    val leadsEnabled: Boolean = false,
 )
 
 /** One extra shop's sync positions (multi-shop). */
@@ -116,7 +118,7 @@ class Prefs(private val fileName: String? = "prefs.json") {
     suspend fun setTourMuted(v: Boolean) = edit { it.copy(tourMuted = v) }
     // Android experiments / features that iOS doesn't run: fixed answers.
     val staffEnabled: Flow<Boolean> get() = field { it.staffEnabled }
-    val leadsEnabled: Flow<Boolean> = flowOf(false)
+    val leadsEnabled: Flow<Boolean> get() = field { it.leadsEnabled }
     val assistantOn: Flow<Boolean> = flowOf(false)
     val shopDownloadPending: Flow<Boolean> = flowOf(false)
     val paywallGroup: Flow<String?> = flowOf(null)
@@ -127,6 +129,7 @@ class Prefs(private val fileName: String? = "prefs.json") {
     suspend fun setTourOrder(id: Int) = edit { it.copy(tourOrder = id) }
     suspend fun setGuideNewShop(v: Boolean) = edit { it.copy(guideNewShop = v) }
     suspend fun setFirstOrderPaywallShown() = edit { it.copy(firstOrderPaywallShown = true) }
+    suspend fun setLeadsEnabled(v: Boolean) = edit { it.copy(leadsEnabled = v) }
 
     fun deviceId(): String = current.deviceId ?: Platform.newUuid().also { id -> edit { it.copy(deviceId = id) } }
 

@@ -130,6 +130,24 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
     }
     val authVm: com.dailyworks.apnalaundry.ui.screens.login.AuthViewModel = koinInject()
 
+    // ---- Get customers (leads) + links into the app (push / mylaundry://) — Android AppNavGraph ----
+    // A push deep link (mylaundry://…): open its screen once the owner is in.
+    val link by DeepLinks.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(link, li, sd) {
+        if (link == null || !li || !sd) return@LaunchedEffect
+        val t = DeepLinks.consume() ?: return@LaunchedEffect
+        routeDeepLink(t, navigator, shopVm, prefs)
+    }
+    // The server's experiments.leads switch, this phone's push token, and a lead already waiting (Home's card).
+    val leadsRepo: com.dailyworks.apnalaundry.data.leads.LeadsRepository = koinInject()
+    val deviceRegistrar: com.dailyworks.apnalaundry.data.leads.DeviceRegistrar = koinInject()
+    val leadsOn by prefs.leadsEnabled.collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(li) { if (li) leadsRepo.refreshEnabled() }
+    LaunchedEffect(li) { if (li) runCatching { deviceRegistrar.sync() } }
+    LaunchedEffect(li, leadsOn) { if (li && leadsOn) leadsRepo.refresh() }
+    LaunchedEffect(li) { if (!li) leadsRepo.clear() }
+    // ---- end leads ----
+
     val access by shopVm.access.collectAsStateWithLifecycle()
     androidx.compose.runtime.CompositionLocalProvider(com.dailyworks.apnalaundry.ui.screens.staff.LocalStaffAccess provides access) {
     Box(Modifier.fillMaxSize()) {
@@ -294,6 +312,25 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             com.dailyworks.apnalaundry.ui.screens.staff.StaffFormScreen(shopVm, navigator, entry.str("id").orEmpty())
         }
         // ---- end multi-shop + staff routes ----
+        // ---- Get customers (leads) ----
+        composable(
+            Routes.LEADS,
+            arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "push" }),
+        ) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.leads.LeadsScreen(shopVm, navigator, from = entry.str("from") ?: "push")
+        }
+        composable(
+            Routes.LEAD,
+            arguments = listOf(
+                navArgument("id") { type = NavType.StringType },
+                navArgument("from") { type = NavType.StringType; defaultValue = "push" },
+            ),
+        ) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.leads.LeadsScreen(
+                shopVm, navigator, from = entry.str("from") ?: "push", openLeadId = entry.str("id").orEmpty(),
+            )
+        }
+        // ---- end leads ----
 
         composable(Routes.SUBSCRIPTION) {
             PaywallScreen(onClose = { navigator.back() }, onDone = { navigator.openHome() }, from = "settings")
@@ -320,6 +357,50 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
     // ---- end staff gates ----
     }
     }
+}
+
+/**
+ * Opens a link's screen (Android AppNavGraph's deep-link block, same rules). A screen this iOS
+ * build has no route for yet (navigate throws) opens Home instead, like an older Android app.
+ */
+private suspend fun routeDeepLink(t: DeepLinks.Target, navigator: AppNavigator, shopVm: ShopViewModel, prefs: Prefs) {
+    Analytics.deepLinkOpened(t.label)
+    // Staff (1.0.20): a link to something this staff member can't do opens Home instead.
+    val acc = shopVm.access.value
+    val allowed = when (t.screen) {
+        "new-order" -> acc.can(StaffPermission.TAKE_ORDERS)
+        "earnings" -> acc.can(StaffPermission.SEE_EARNINGS)
+        "rates", "add-service" -> acc.can(StaffPermission.EDIT_RATES)
+        "expenses" -> acc.can(StaffPermission.EXPENSES)
+        "subscription", "bill-design", "bill-details", "add-shop", "assistant", "demo", "leads", "lead" -> acc.isOwner
+        else -> true
+    }
+    if (!allowed) { navigator.openHome(); return }
+    val assistantOn = prefs.assistantOn.first()
+    runCatching {
+        when (t.screen) {
+            "new-order" -> navigator.openNewOrder(custId = t.params["cust"], from = "push")
+            "customers" -> navigator.openCustomers(t.params["filter"] ?: "all")
+            "customer" -> navigator.openCustomer(t.id, "push")
+            "combined-bill" -> navigator.openCombinedBill(t.id)
+            "order" -> t.id.toIntOrNull()?.let { navigator.openOrder(it, "push") } ?: navigator.openHome()
+            "bill" -> t.id.toIntOrNull()?.let { navigator.openBill(it, "push") } ?: navigator.openHome()
+            "earnings" -> { DeepLinks.setHint("earnings_period", t.params["period"]?.takeIf { it in setOf("today", "week", "month", "all") }); navigator.openEarnings() }
+            "demo" -> { DeepLinks.setHint("demo", "1"); navigator.openHome() }
+            "bill-details" -> { DeepLinks.setHint("bill_details", "1"); navigator.openBillDesign() }
+            "subscription" -> { DeepLinks.setPlanHint(t.params["plan"]); navigator.openSubscription() }
+            "rates" -> navigator.openRates("push")
+            "add-service" -> navigator.openAddService("push")
+            "settings" -> navigator.openSettings()
+            "bill-design" -> navigator.openBillDesign()
+            "add-shop" -> navigator.openAddShop("push")
+            "expenses" -> navigator.openExpenses("push")
+            "leads" -> navigator.openLeads("push")
+            "lead" -> navigator.openLead(t.id, "push")
+            "assistant" -> if (assistantOn) navigator.openAssistant("push") else navigator.openHome()
+            else -> navigator.openHome()
+        }
+    }.onFailure { navigator.openHome() }
 }
 
 private fun androidx.navigation.NavBackStackEntry.str(key: String): String? = arguments?.read { getStringOrNull(key) }
