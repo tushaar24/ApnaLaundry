@@ -82,6 +82,14 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
 
     // Keep the saved plan fresh (app start / login): the free-orders gate reads it.
     LaunchedEffect(li) { if (li) runCatching { graph.refreshBilling() } }
+    // ---- A/B groups, contacts permission on the profile, the demo video link (Android AppNavGraph) ----
+    // A/B groups (the guide, the first-customer flow): fetched at app start / right after login, while setup runs.
+    LaunchedEffect(li) { if (li) { graph.experiments.restore(); graph.experiments.refresh() } }
+    // Whether this phone lets the app read contacts, on the CleverTap profile (Contacts_Permission).
+    LaunchedEffect(li) { if (li) Analytics.setContactsPermission(com.dailyworks.apnalaundry.platform.PhoneBook.granted()) }
+    // The demo video link (server-set; saved, else the built-in one).
+    LaunchedEffect(Unit) { graph.appConfig.refresh() }
+    // ---- end ----
     // Sync while the app is open.
     LaunchedEffect(li) { if (li) graph.startForegroundSync() else graph.stopForegroundSync() }
     // The session died (refresh token revoked): back to login. Local data is kept.

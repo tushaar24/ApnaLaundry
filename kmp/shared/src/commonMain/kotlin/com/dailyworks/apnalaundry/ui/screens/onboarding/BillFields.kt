@@ -308,16 +308,23 @@ private fun LogoEditor(shopVm: ShopViewModel, logoId: String, onChange: (String)
     val tick by shopVm.logoTick.collectAsStateWithLifecycle()
     val logo = remember(logoId, tick) { shopVm.logos.cached(logoId) }
 
-    // iOS port: no photo picker / camera hook-up yet — LogoStore.upload says logos aren't on
-    // iPhone, and that message is shown. [upload] keeps the Android flow for when it is.
-    fun upload(uri: Any?) {
-        if (uri == null) return
+    fun upload(jpeg: ByteArray?) {
+        if (jpeg == null) return
         busy = true
         scope.launch {
-            shopVm.uploadLogo(uri)
+            shopVm.uploadLogo(jpeg)
                 .onSuccess { onChange(it) }
                 .onFailure { shopVm.showInfo(it.message?.takeIf { m -> m.isNotBlank() && m.length < 80 } ?: tr("Couldn't add the logo — check internet and try again")) }
             busy = false
+        }
+    }
+    // Permissions are asked only by the system pickers, only when tapped (iOS: the photo
+    // library picker needs none; the camera asks once).
+    fun pick(camera: Boolean) {
+        scope.launch {
+            runCatching { com.dailyworks.apnalaundry.platform.LogoPicker.pick(camera) }
+                .onSuccess { upload(it) }
+                .onFailure { shopVm.showInfo(it.message?.takeIf { m -> m.isNotBlank() && m.length < 80 } ?: tr("Couldn't add the logo — check internet and try again")) }
         }
     }
 
@@ -343,10 +350,10 @@ private fun LogoEditor(shopVm: ShopViewModel, logoId: String, onChange: (String)
             }
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PickerButton(Icons.Outlined.Image, tr("From gallery"), Modifier.weight(1f).fillMaxHeight()) {
-                    upload(Unit)
+                    pick(camera = false)
                 }
                 PickerButton(Icons.Outlined.PhotoCamera, tr("Take photo"), Modifier.weight(1f).fillMaxHeight()) {
-                    upload(Unit)
+                    pick(camera = true)
                 }
             }
             Text(

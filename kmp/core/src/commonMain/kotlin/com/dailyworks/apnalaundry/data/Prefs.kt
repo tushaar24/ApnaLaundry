@@ -44,6 +44,15 @@ data class PrefsData(
     val tourOrder: Int? = null,
     val guideNewShop: Boolean = false,
     val firstOrderPaywallShown: Boolean = false,
+    // ---- A/B groups from GET /experiments, the demo video, the guide's mute, the bill Contacts ask (Android Prefs) ----
+    val guideVariant: String? = null,
+    val customerFlow: String? = null,
+    val servicesSetup: String? = null,
+    val billContactsAsk: String? = null,
+    /** Contacts were asked at a bill send on this phone (never asked there again; Android "bill_share"/contacts_asked). */
+    val billContactsAsked: Boolean = false,
+    val demoVideoUrl: String? = null,
+    val tourMuted: Boolean = false,
 )
 
 /** Orders a shop can have without a plan, unless the server says more (same as Android). */
@@ -72,11 +81,21 @@ class Prefs(private val fileName: String? = "prefs.json") {
     val tourOrder: Flow<Int?> get() = field { it.tourOrder }
     val guideNewShop: Flow<Boolean> get() = field { it.guideNewShop }
     val firstOrderPaywallShown: Flow<Boolean> get() = field { it.firstOrderPaywallShown }
+    // A/B groups (ExperimentsRepository), the demo video (AppConfigRepository), the guide's mute (TourVoice).
+    val guideVariant: Flow<String?> get() = field { it.guideVariant }
+    val customerFlow: Flow<String?> get() = field { it.customerFlow }
+    val servicesSetup: Flow<String?> get() = field { it.servicesSetup }
+    val billContactsAsk: Flow<String?> get() = field { it.billContactsAsk }
+    val demoVideoUrl: Flow<String?> get() = field { it.demoVideoUrl }
+    val tourMuted: Flow<Boolean> get() = field { it.tourMuted }
+    suspend fun setGuideVariant(v: String) = edit { it.copy(guideVariant = v) }
+    suspend fun setCustomerFlow(v: String?) = edit { it.copy(customerFlow = v) }
+    suspend fun setServicesSetup(v: String?) = edit { it.copy(servicesSetup = v) }
+    suspend fun setBillContactsAsk(v: String?) = edit { it.copy(billContactsAsk = v) }
+    fun setBillContactsAsked() = edit { it.copy(billContactsAsked = true) }
+    suspend fun setDemoVideoUrl(v: String) = edit { it.copy(demoVideoUrl = v) }
+    suspend fun setTourMuted(v: Boolean) = edit { it.copy(tourMuted = v) }
     // Android experiments / features that iOS doesn't run: fixed answers.
-    val guideVariant: Flow<String?> = flowOf(null)          // no guide on iOS
-    val customerFlow: Flow<String?> = flowOf(null)          // legacy flow
-    val servicesSetup: Flow<String?> = flowOf(null)         // sample services
-    val billContactsAsk: Flow<String?> = flowOf(null)
     val staffEnabled: Flow<Boolean> = flowOf(false)
     val leadsEnabled: Flow<Boolean> = flowOf(false)
     val assistantOn: Flow<Boolean> = flowOf(false)
@@ -105,7 +124,13 @@ class Prefs(private val fileName: String? = "prefs.json") {
     fun resetSyncState() = edit { it.copy(syncCheckpoint = 0, syncSeq = 0, fullPullDone = false) }
 
     /** Logout: everything but this phone's own settings (language, device id). */
-    fun logoutAndReset() = edit { PrefsData(language = it.language, deviceId = it.deviceId) }
+    fun logoutAndReset() = edit {
+        PrefsData(
+            language = it.language, deviceId = it.deviceId,
+            // Kept, as on Android: this phone's switches, not the account's.
+            billContactsAsk = it.billContactsAsk, billContactsAsked = it.billContactsAsked, demoVideoUrl = it.demoVideoUrl, tourMuted = it.tourMuted,
+        )
+    }
 
     private fun load(): PrefsData {
         val name = fileName ?: return PrefsData()

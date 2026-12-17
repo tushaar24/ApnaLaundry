@@ -2,6 +2,13 @@ package com.dailyworks.apnalaundry.ui.screens.bill
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.dailyworks.apnalaundry.analytics.Analytics
+import com.dailyworks.apnalaundry.core.Platform
+import com.dailyworks.apnalaundry.data.Prefs
+import com.dailyworks.apnalaundry.data.experiments.ExperimentsRepository
+import com.dailyworks.apnalaundry.platform.PhoneBook
+import kotlinx.coroutines.flow.first
+import org.koin.compose.koinInject
 
 /**
  * The Contacts permission at a bill send ([key] = analytics `contacts` on Bill Sent /
@@ -21,13 +28,34 @@ enum class ContactsCheck(val key: String, val allowed: Boolean) {
 }
 
 /**
- * Whether bills may look the customer up in the phone's contacts. Android asks for
- * READ_CONTACTS at the first bill send (server switch billContactsAsk); the iOS port
- * has no contacts lookup, so the gate passes straight through: never asks, always
- * [ContactsCheck.OFF] — bills go as on Android without the permission. [screen] is
- * kept for the Android call sites.
+ * Whether bills may look the customer up in the phone's contacts (iOS: the Contacts
+ * permission, [PhoneBook]), asked the first time a bill is sent and never nagged again
+ * after a "no" — only when the server's billContactsAsk switch says "ask" (GET
+ * /experiments, saved in [Prefs]; read at each send). A permission already given is used
+ * either way. `val contactsCheck = rememberContactsCheck("bill")` … `contactsCheck()`
+ * inside the send coroutine, which waits for the system dialog when it has to show one.
+ * Allowed → the picture goes to saved numbers, text + link to unsaved ones; otherwise
+ * every bill goes as a picture, as before. [screen] = where the send is (bill |
+ * order_detail | combined_bill | assistant), for analytics. Port of the Android gate.
  */
 @Composable
-@Suppress("UNUSED_PARAMETER")
-fun rememberContactsCheck(screen: String): suspend () -> ContactsCheck =
-    remember { suspend { ContactsCheck.OFF } }
+fun rememberContactsCheck(screen: String): suspend () -> ContactsCheck {
+    val prefs: Prefs = koinInject()
+    return remember(screen) {
+        suspend {
+            when {
+                PhoneBook.granted() -> ContactsCheck.GRANTED
+                prefs.current.billContactsAsked -> ContactsCheck.DENIED
+                prefs.billContactsAsk.first() != ExperimentsRepository.CONTACTS_ASK -> ContactsCheck.OFF
+                else -> {
+                    prefs.setBillContactsAsked()
+                    val askedAt = Platform.nowMs()
+                    Analytics.contactsPermissionAsked("bill_send", screen)
+                    val granted = PhoneBook.requestAccess()
+                    Analytics.contactsPermissionAnswered(granted, "bill_send", screen, Platform.nowMs() - askedAt)
+                    if (granted) ContactsCheck.GRANTED_NOW else ContactsCheck.DENIED_NOW
+                }
+            }
+        }
+    }
+}
