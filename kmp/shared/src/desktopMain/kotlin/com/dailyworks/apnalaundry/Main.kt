@@ -10,7 +10,16 @@ import androidx.compose.ui.window.rememberWindowState
  * (`./gradlew :shared:run`), against the production backend like the app. Data goes to
  * ~/.mylaundry-dev (or MYLAUNDRY_DATA_DIR).
  */
-fun main() = application {
+fun main() {
+    // MYLAUNDRY_DEMO=1: a signed-in sample shop on this computer only (no server), to look at the screens.
+    if (System.getenv("MYLAUNDRY_DEMO") == "1") kotlinx.coroutines.runBlocking {
+        appGraph.repo.ensureSeeded("9000000000")
+        appGraph.prefs.edit { it.copy(loggedIn = true, setupDone = true, userPhone = "9000000000", language = "en") }
+    }
+    runApp()
+}
+
+private fun runApp() = application {
     Window(onCloseRequest = ::exitApplication, title = "MyLaundry (dev)", state = rememberWindowState(width = 400.dp, height = 860.dp)) {
         App()
     }
