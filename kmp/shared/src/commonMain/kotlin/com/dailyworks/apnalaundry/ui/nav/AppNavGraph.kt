@@ -62,6 +62,8 @@ import androidx.savedstate.read
 private const val NAV_MS = 300
 /** Back: linear so an edge-swipe tracks the finger 1:1 and the rest after release has no slow ease-out tail. */
 private const val POP_MS = 250
+/** Edge-swipe back: the finish after release takes (1 - progress) x this. */
+private const val SWIPE_MS = 150
 
 @Composable
 fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopVm: ShopViewModel) {
@@ -162,6 +164,12 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
         exitTransition = { slideOutHorizontally(tween(NAV_MS)) { -it / 3 } },
         popEnterTransition = { slideInHorizontally(tween(POP_MS, easing = LinearEasing)) { -it / 3 } },
         popExitTransition = { slideOutHorizontally(tween(POP_MS, easing = LinearEasing)) { it } },
+        // The edge-swipe uses THESE (not popEnter/popExit): navigation-compose's iOS default is a 500 ms
+        // linear slide, and after the finger lifts it plays the rest of that 500 ms at the same pace,
+        // which is why the swipe finished slowly. Linear keeps the screen under the finger; the short
+        // duration makes the finish after release (remaining fraction x SWIPE_MS) quick, like UIKit.
+        predictivePopEnterTransition = { _ -> slideInHorizontally(tween(SWIPE_MS, easing = LinearEasing)) { -it / 3 } },
+        predictivePopExitTransition = { _ -> slideOutHorizontally(tween(SWIPE_MS, easing = LinearEasing)) { it } },
     ) {
         composable(Routes.LOGIN) {
             LoginScreen(onLoggedIn = { afterLogin(authVm.ui.value.outcome) })
