@@ -45,8 +45,17 @@ object I18n {
         _current.value = lang
     }
 
+    private var forceEnglish = false
+
+    /** [block]'s text in English whatever the app's language (the bill document). UI thread only. */
+    fun <T> english(block: () -> T): T {
+        val prev = forceEnglish
+        forceEnglish = true
+        try { return block() } finally { forceEnglish = prev }
+    }
+
     fun tr(src: String, args: Array<out Pair<String, Any?>>): String {
-        val t = table[src] ?: src
+        val t = if (forceEnglish) src else table[src] ?: src
         if (args.isEmpty()) return t
         var out = t
         for ((k, v) in args) out = out.replace("{$k}", v?.toString().orEmpty())

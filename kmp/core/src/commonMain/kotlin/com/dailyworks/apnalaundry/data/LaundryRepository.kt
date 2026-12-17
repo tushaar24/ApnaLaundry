@@ -240,7 +240,7 @@ class LaundryRepository(private val store: LocalStore) {
     }
 
     /** "Paying now?": everything still due on an open order, paid in advance. */
-    suspend fun prepay(orderId: Int, method: PayMethod): CmdResult = tx {
+    suspend fun prepay(orderId: Int, method: PayMethod, from: String? = null): CmdResult = tx {
         val o = order(orderId)
         val due = LaundryMath.amtOf(o) - o.pre
         if (!LaundryMath.isOpen(o) || due <= 0) return@tx CmdResult(tr("Nothing left to collect on order #{no}", "no" to o.no()))
@@ -309,7 +309,7 @@ class LaundryRepository(private val store: LocalStore) {
     }
 
     /** kind = "pickup" or "drop". */
-    suspend fun reschedule(orderId: Int, kind: String, dateIso: String, time24: String): CmdResult = tx {
+    suspend fun reschedule(orderId: Int, kind: String, dateIso: String, time24: String, notify: Boolean = false): CmdResult = tx {
         val o = order(orderId)
         val time12 = AppDate.to12h(time24)
         val date = AppDate.short(dateIso)
@@ -367,7 +367,7 @@ class LaundryRepository(private val store: LocalStore) {
     // ---------------- customers ----------------
 
     /** New customer (or [editId]'s name / phone / address changed in place). Returns its id. */
-    suspend fun saveCustomer(editId: String?, name: String, phone: String, address: String, oldBaaki: Int): Pair<String, CmdResult?> = tx {
+    suspend fun saveCustomer(editId: String?, name: String, phone: String, address: String, oldBaaki: Int, fromList: Boolean = false, editFrom: String = "other"): Pair<String, CmdResult?> = tx {
         if (editId != null) {
             val c = st.customers.first { it.id == editId }
             if (c.name != name || c.phone != phone || c.address != address) putCustomer(c.copy(name = name, phone = phone, address = address).toEntity())
@@ -390,9 +390,9 @@ class LaundryRepository(private val store: LocalStore) {
 
     suspend fun upsertService(service: Service) = tx { putService(service.toEntity()) }
 
-    suspend fun deleteService(id: String): CmdResult = tx {
+    suspend fun deleteService(id: String, allowEmpty: Boolean = false): CmdResult = tx {
         val live = services.values.filter { !it.deleted }
-        if (live.size <= 1) return@tx CmdResult(tr("Keep at least one service"))
+        if (live.size <= 1 && !allowEmpty) return@tx CmdResult(tr("Keep at least one service"))
         val sv = live.first { it.id == id }
         putService(sv.copy(deleted = true, dirty = true, updatedAt = SyncClock.now()))
         CmdResult(tr("{service} deleted · old orders keep it", "service" to sv.name), before)
@@ -541,4 +541,94 @@ class LaundryRepository(private val store: LocalStore) {
             OrderStatus.READY -> tr("Ready"); OrderStatus.DELIVERED -> tr("Delivered"); OrderStatus.CANCELLED -> tr("Cancelled")
         }
     }
+
+    // ---------------- ported for the Android screens ----------------
+
+    /** Marks the bill sent (the screen then opens WhatsApp). */
+    suspend fun sendBill(orderId: Int, mode: String = "image", contacts: String? = null): CmdResult = tx {
+        val o = order(orderId)
+        putOrder(o.copy(billSent = true))
+        CmdResult(tr("Opening WhatsApp · bill #{no} to {name}", "no" to o.no(), "name" to customerName(o.custId)))
+    }
+
+    /** Part of the bill paid before delivery; anything above what's due goes to the khata. */
+    suspend fun prepayPart(orderId: Int, amount: Int, method: PayMethod): CmdResult = tx {
+        val o = order(orderId)
+        val due = LaundryMath.amtOf(o) - o.pre
+        if (!LaundryMath.isOpen(o) || amount <= 0) return@tx CmdResult(tr("Nothing to record on order #{no}", "no" to o.no()))
+        val onOrder = minOf(amount, maxOf(0, due))
+        val extra = amount - onOrder
+        if (onOrder > 0) {
+            putLedger(mkEntry(o.custId, LedgerKind.GOT, onOrder, method, PayTag.PRE, cover = onOrder, ref = o.id))
+            putOrder(o.copy(pre = o.pre + onOrder))
+        }
+        if (extra > 0) {
+            val oldBal = LaundryMath.balance(o.custId, st.ledger, st.orders, o.id)
+            val (toOld, toAdv) = LaundryMath.receiveAllocation(oldBal, extra)
+            putLedger(mkEntry(o.custId, LedgerKind.GOT, extra, method, PayTag.RECEIVE, toOld = toOld, toAdv = toAdv))
+        }
+        val left = due - onOrder
+        val got = if (method == PayMethod.UPI) tr("Got {amount} UPI", "amount" to money(amount)) else tr("Got {amount} cash", "amount" to money(amount))
+        val onOrderPart = if (left > 0) tr("order #{no} {amount} still due", "no" to o.no(), "amount" to money(left))
+        else tr("order #{no} fully paid", "no" to o.no())
+        CmdResult("$got · $onOrderPart" + (if (extra > 0) " · " + tr("{amount} to khata", "amount" to money(extra)) else ""), before)
+    }
+
+    /** Cash + UPI paid before delivery; anything above what's due goes to the khata. */
+    suspend fun prepaySplit(orderId: Int, parts: List<Pair<PayMethod, Int>>, from: String? = null): CmdResult = tx {
+        val o = order(orderId)
+        val ps = parts.filter { it.second > 0 }
+        val amount = ps.sumOf { it.second }
+        if (!LaundryMath.isOpen(o) || amount <= 0) return@tx CmdResult(tr("Nothing to record on order #{no}", "no" to o.no()))
+        val due = LaundryMath.amtOf(o) - o.pre
+        var dueLeft = maxOf(0, due)
+        var onOrder = 0
+        val entries = mutableListOf<LedgerEntry>()
+        val extras = mutableListOf<Pair<PayMethod, Int>>()
+        for ((m, amt) in ps) {
+            val put = minOf(amt, dueLeft); dueLeft -= put; onOrder += put
+            if (put > 0) entries += mkEntry(o.custId, LedgerKind.GOT, put, m, PayTag.PRE, cover = put, ref = o.id)
+            if (amt > put) extras += m to (amt - put)
+        }
+        val extra = extras.sumOf { it.second }
+        if (extra > 0) {
+            val oldBal = LaundryMath.balance(o.custId, st.ledger, st.orders, o.id)
+            var oldLeft = LaundryMath.receiveAllocation(oldBal, extra).first
+            for ((m, amt) in extras) {
+                val toOld = minOf(amt, oldLeft); oldLeft -= toOld
+                entries += mkEntry(o.custId, LedgerKind.GOT, amt, m, PayTag.RECEIVE, toOld = toOld, toAdv = amt - toOld)
+            }
+        }
+        entries.forEach { putLedger(it) }
+        if (onOrder > 0) putOrder(o.copy(pre = o.pre + onOrder))
+        val left = due - onOrder
+        val onOrderPart = if (left > 0) tr("order #{no} {amount} still due", "no" to o.no(), "amount" to money(left))
+        else tr("order #{no} fully paid", "no" to o.no())
+        CmdResult(
+            tr("Got {amount} (cash + UPI)", "amount" to money(amount)) + " · " + onOrderPart +
+                (if (extra > 0) " · " + tr("{amount} to khata", "amount" to money(extra)) else ""),
+            before,
+        )
+    }
+
+    /** Moves every expense of category [from] to [to]; returns how many moved. */
+    suspend fun moveExpenseCategory(from: String, to: String): Int = tx {
+        val rows = expenses.values.filter { !it.deleted && it.category.equals(from, ignoreCase = true) && it.category != to }
+        val now = SyncClock.now()
+        rows.forEach { putExpense(it.copy(category = to, dirty = true, updatedAt = now)) }
+        rows.size
+    }
+
+    /** Drops the sample rate card when the owner never changed it (services-from-scratch). */
+    suspend fun removeSampleServices() = tx {
+        val current = services.values.filter { !it.deleted }.map { it.toDomain() }
+        if (!SeedData.ratesUnchanged(current)) return@tx
+        val sampleIds = SeedData.services.map { it.id }.toSet()
+        val now = SyncClock.now()
+        services.values.filter { it.id in sampleIds && !it.deleted }.forEach { putService(it.copy(deleted = true, dirty = true, updatedAt = now)) }
+    }
+
+    fun refreshTsCounter() = Unit
+    fun billPhoneOf(@Suppress("UNUSED_PARAMETER") shopId: String): String = state.value.shop.phone
 }
+typealias Snapshot = com.dailyworks.apnalaundry.data.local.StoreData
