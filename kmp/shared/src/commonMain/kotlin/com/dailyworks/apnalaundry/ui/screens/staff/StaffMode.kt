@@ -1,5 +1,7 @@
 package com.dailyworks.apnalaundry.ui.screens.staff
 
+import com.dailyworks.apnalaundry.resources.emoji_person
+import com.dailyworks.apnalaundry.resources.emoji_lock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +68,7 @@ fun OwnerOnlyPage(title: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Tokens.Bg).windowInsetsPadding(WindowInsets.systemBars)) {
         com.dailyworks.apnalaundry.ui.components.TopBar(title, onBack = onBack)
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("🔒", style = fig(36))
+            androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(com.dailyworks.apnalaundry.resources.Res.drawable.emoji_lock), null, Modifier.size(44.dp)) // Noto art, as Android draws the emoji
             Text(tr("Only {owner} can change this", "owner" to access.ownerName.ifBlank { tr("the owner") }), style = bric(20, FontWeight.Bold), textAlign = TextAlign.Center)
             Text(tr("Ask them to change services and prices for you."), style = fig(15, color = Tokens.InkSecondary), textAlign = TextAlign.Center)
             OutlineButton(tr("Go back"), Modifier.fillMaxWidth(), height = 52.dp) { onBack() }
@@ -82,7 +84,7 @@ fun StaffStrip(access: StaffAccess, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().background(Tokens.BlueLight).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("👤", style = fig(13))
+        androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(com.dailyworks.apnalaundry.resources.Res.drawable.emoji_person), null, Modifier.size(16.dp)) // Noto art, as Android draws the emoji
         Text(
             tr("{name} · staff at {shop}", "name" to Selectors.firstName(access.staffName).ifBlank { tr("You") }, "shop" to access.shopName),
             style = fig(13, FontWeight.SemiBold, Tokens.BlueText), maxLines = 1, overflow = TextOverflow.Ellipsis,

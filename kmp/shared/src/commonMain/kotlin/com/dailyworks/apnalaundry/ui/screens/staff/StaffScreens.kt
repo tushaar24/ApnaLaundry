@@ -1,5 +1,6 @@
 package com.dailyworks.apnalaundry.ui.screens.staff
 
+import com.dailyworks.apnalaundry.resources.emoji_people
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -157,7 +158,7 @@ fun StaffListScreen(navigator: AppNavigator, from: String) {
                 }
                 list == null -> Text(tr("Loading…"), style = fig(14, color = Tokens.Muted), modifier = Modifier.padding(top = 40.dp).fillMaxWidth(), textAlign = TextAlign.Center)
                 list!!.isEmpty() -> Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("👥", style = fig(40))
+                    androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(com.dailyworks.apnalaundry.resources.Res.drawable.emoji_people), null, Modifier.size(48.dp)) // Noto art, as Android draws the emoji
                     Text(tr("No staff yet"), style = bric(20, FontWeight.Bold))
                     Text(
                         tr("Add your workers so they can take orders, deliver and collect money from their own phones. You choose what each one can do."),

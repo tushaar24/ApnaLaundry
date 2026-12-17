@@ -1,6 +1,6 @@
 package com.dailyworks.apnalaundry.ui.screens.expenses
 
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import com.dailyworks.apnalaundry.resources.emoji_receipt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -184,8 +184,8 @@ fun ExpensesScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String)
                     Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    // Android draws 🧾 with Noto (blue line art); Apple's emoji is a photo-like receipt, so draw the line icon.
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ReceiptLong, null, tint = Tokens.Blue, modifier = Modifier.size(48.dp))
+                    // Android draws 🧾 with Noto Color Emoji; Apple's emoji looks different, so draw Noto's art.
+                    androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(com.dailyworks.apnalaundry.resources.Res.drawable.emoji_receipt), null, Modifier.size(48.dp))
                     Text(tr("No expenses here yet"), style = bric(20, FontWeight.Bold))
                     Text(
                         tr("Write down rent, salary, detergent and other costs to see your real profit."),
