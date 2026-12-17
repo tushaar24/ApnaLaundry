@@ -172,6 +172,13 @@ def submit(app, build_number, whats_new):
         raise SystemExit("A version is already in review or waiting for release. Resolve it first.")
     build = pick_build(app_id, version, build_number)
     target = next((v for v in versions if v["attributes"].get("versionString") == version), None)
+    editable = [v for v in versions if state(v) in EDITABLE]
+    if not target and editable:
+        # App Store Connect allows one editable version at a time (the app record starts with "1.0"):
+        # rename it to the repo's MARKETING_VERSION instead of creating a second one.
+        target = editable[0]
+        api("PATCH", f"/v1/appStoreVersions/{target['id']}", {"data": {
+            "type": "appStoreVersions", "id": target["id"], "attributes": {"versionString": version}}})
     if target and state(target) not in EDITABLE:
         raise SystemExit(f"Version {version} is {state(target)}; bump MARKETING_VERSION for a new release.")
     if not target:
