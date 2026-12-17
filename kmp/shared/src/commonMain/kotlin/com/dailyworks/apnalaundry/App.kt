@@ -61,6 +61,10 @@ private val wired: Boolean by lazy {
     Di.put(ShopViewModel(g, Di.get()))
     Di.put(AuthViewModel(g.auth))
     Di.put(PaywallViewModel(g))
+    // ---- Get customers (leads) + push links ----
+    Di.put(g.leads)
+    Di.put(g.deviceRegistrar)
+    Di.put(com.dailyworks.apnalaundry.ui.screens.leads.LeadsViewModel(g.leads))
     true
 }
 

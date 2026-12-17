@@ -35,6 +35,10 @@ class AppGraph(
     val repo = LaundryRepository(store)
     val sync = SyncManager(prefs, syncApi, store)
     val auth = AuthRepository(authApi, prefs, sync, repo)
+    // Get customers (leads, Android 1.0.22): the screen's state + this phone's push registration.
+    val leadsApi = com.dailyworks.apnalaundry.data.leads.LeadsApi(client, tokens)
+    val leads = com.dailyworks.apnalaundry.data.leads.LeadsRepository(leadsApi, prefs)
+    val deviceRegistrar = com.dailyworks.apnalaundry.data.leads.DeviceRegistrar(leadsApi, prefs)
 
     private val _syncing = MutableStateFlow(false)
     /** A sync is running (the Home header shows it). */
