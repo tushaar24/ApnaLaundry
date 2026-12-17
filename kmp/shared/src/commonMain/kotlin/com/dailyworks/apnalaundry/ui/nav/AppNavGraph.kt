@@ -20,6 +20,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.dailyworks.apnalaundry.data.AuthRepository
@@ -55,6 +58,8 @@ import androidx.savedstate.read
  * (login → rates setup → home), without what iOS doesn't have yet (staff, extra shops,
  * leads, the assistant, push links, the paywall tests).
  */
+private const val NAV_MS = 300
+
 @Composable
 fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopVm: ShopViewModel) {
     val prefs: Prefs = koinInject()
@@ -104,7 +109,16 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
     val access by shopVm.access.collectAsStateWithLifecycle()
     androidx.compose.runtime.CompositionLocalProvider(com.dailyworks.apnalaundry.ui.screens.staff.LocalStaffAccess provides access) {
     Box(Modifier.fillMaxSize()) {
-    NavHost(navController = navController, startDestination = start) {
+    // iOS-style push/pop: same 300 ms slide both ways, so the swipe-back finishes as fast as a tap forward
+    // (the default 700 ms fade made the rest of a released back-swipe feel slow).
+    NavHost(
+        navController = navController,
+        startDestination = start,
+        enterTransition = { slideInHorizontally(tween(NAV_MS)) { it } },
+        exitTransition = { slideOutHorizontally(tween(NAV_MS)) { -it / 3 } },
+        popEnterTransition = { slideInHorizontally(tween(NAV_MS)) { -it / 3 } },
+        popExitTransition = { slideOutHorizontally(tween(NAV_MS)) { it } },
+    ) {
         composable(Routes.LOGIN) {
             LoginScreen(onLoggedIn = { afterLogin(authVm.ui.value.outcome) })
         }
