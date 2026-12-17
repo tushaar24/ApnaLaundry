@@ -59,9 +59,10 @@ There is no automatic GitHub workflow for `kmp/` (removed on purpose; no CI noti
 paid Mac minutes). Before pushing, run from `kmp/`:
 
     ./gradlew :shared:compileKotlinDesktop :shared:compileCommonMainKotlinMetadata \
-      :shared:compileIosMainKotlinMetadata :core:jvmTest :shared:desktopTest
+      :shared:compileIosMainKotlinMetadata :shared:compileKotlinIosArm64 :core:jvmTest :shared:desktopTest
 
-The iosMain metadata compile type-checks the UIKit / CoreBluetooth / AVFoundation code on Linux.
+`compileKotlinIosArm64` is the real Kotlin/Native compile (it catches Native-only errors such as
+ObjC-subclass rules that the metadata compile misses); only the final link needs a Mac.
 App Store / TestFlight builds go through Xcode Cloud.
 
 ## Xcode Cloud, Revyl and App Store releases

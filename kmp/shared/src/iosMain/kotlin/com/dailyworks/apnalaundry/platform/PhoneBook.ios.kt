@@ -23,6 +23,9 @@ import platform.UIKit.UIWindowScene
 import platform.darwin.NSObject
 import kotlin.coroutines.resume
 
+/** The contact picker holds its delegate weakly; keep it alive here (no companion: not allowed on an ObjC subclass). */
+private val livePickerDelegates = mutableListOf<Any>()
+
 /** iOS: CNContactStore (Info.plist NSContactsUsageDescription) + CNContactPickerViewController. */
 @OptIn(ExperimentalForeignApi::class, kotlin.experimental.ExperimentalObjCRefinement::class)
 @kotlin.native.HiddenFromObjC
@@ -73,13 +76,13 @@ actual object PhoneBook {
         suspendCancellableCoroutine { cont ->
             val picker = CNContactPickerViewController()
             val delegate = PickerDelegate { picked ->
-                PickerDelegate.live.clear()
+                livePickerDelegates.clear()
                 if (cont.isActive) cont.resume(picked?.let { displayName(it) to numbers(it) })
             }
-            PickerDelegate.live += delegate // the picker holds its delegate weakly
+            livePickerDelegates += delegate // the picker holds its delegate weakly
             picker.delegate = delegate
             top.presentViewController(picker, animated = true, completion = null)
-            cont.invokeOnCancellation { PickerDelegate.live.clear() }
+            cont.invokeOnCancellation { livePickerDelegates.clear() }
         }
     }
 
@@ -93,7 +96,6 @@ actual object PhoneBook {
         override fun contactPicker(picker: CNContactPickerViewController, didSelectContact: CNContact) = done(didSelectContact)
         override fun contactPickerDidCancel(picker: CNContactPickerViewController) = done(null)
 
-        companion object { val live = mutableListOf<PickerDelegate>() }
     }
 
     private fun topController(): UIViewController? {
