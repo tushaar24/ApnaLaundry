@@ -77,6 +77,7 @@ private val wired: Boolean by lazy {
 
 /** Same cap as Android's MainActivity: very large system text breaks the layouts. */
 private const val MAX_FONT_SCALE = 1.3f
+private const val ANDROID_WIDTH_DP = 411f
 
 /** The whole app — the Android app's MainActivity + AppRoot. */
 @Composable
@@ -88,7 +89,11 @@ fun App() {
         langReady = true
     }
     val d = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(MAX_FONT_SCALE))) {
+    // The Android screens were laid out for a ~411 dp wide phone; an iPhone is 375-393 pt wide, so the
+    // same dp sizes looked 5-8% bigger there. Scale everything to the Android proportions (never up).
+    val widthDp = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width / d.density
+    val fit = if (widthDp > 0f) (widthDp / ANDROID_WIDTH_DP).coerceIn(0.85f, 1f) else 1f
+    CompositionLocalProvider(LocalDensity provides Density(d.density * fit, d.fontScale.coerceAtMost(MAX_FONT_SCALE))) {
         ApnaLaundryTheme {
             if (langReady) {
                 // A language switch redraws every screen in the new words.

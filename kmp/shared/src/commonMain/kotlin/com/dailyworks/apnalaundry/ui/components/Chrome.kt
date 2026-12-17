@@ -1,5 +1,8 @@
 package com.dailyworks.apnalaundry.ui.components
 
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.systemBars
+
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.widthIn
@@ -100,8 +103,31 @@ enum class NavTab(val label: String, val icon: ImageVector) {
     SETTINGS(i18n("Settings"), Icons.Outlined.Settings),
 }
 
+/**
+ * iOS: the bar's white runs down under the home indicator (the screens above pad only the top
+ * safe area), instead of leaving an empty grey band below the tabs.
+ */
 @Composable
 fun BottomNav(
+    current: NavTab,
+    itemModifier: (NavTab) -> Modifier = { Modifier },
+    newOrderModifier: Modifier = Modifier,
+    onNewOrder: (() -> Unit)? = null,
+    primaryLabel: String? = null,
+    primaryIcon: androidx.compose.ui.graphics.vector.ImageVector = androidx.compose.material.icons.Icons.Filled.Add,
+    onSelect: (NavTab) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        BottomNavBar(current, itemModifier, newOrderModifier, onNewOrder, primaryLabel, primaryIcon, onSelect)
+        androidx.compose.foundation.layout.Spacer(
+            Modifier.fillMaxWidth().background(Tokens.Card)
+                .windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.systemBars),
+        )
+    }
+}
+
+@Composable
+private fun BottomNavBar(
     current: NavTab,
     /** Per tab — e.g. the guide pointing at "Customers". */
     itemModifier: (NavTab) -> Modifier = { Modifier },
