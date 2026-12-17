@@ -35,10 +35,15 @@ Requests carry `x-laundry-client: ios`.
 - Printing bills and laundry tags on a Bluetooth thermal printer (58 / 80 mm, ESC/POS raster) over
   Bluetooth LE (`shared/.../print/`): iPhones can't use classic Bluetooth serial, so the printer
   must also speak BLE. Not yet tried on a real printer.
+- Phone platform bits, as on Android (not yet tried on a real iPhone): "Choose from contacts" and
+  the bill-send Contacts check (Contacts framework / system contact picker), the shop logo
+  (photo library / camera, resized and uploaded), the guide's voice (AVSpeechSynthesizer in the
+  app's language), the order chime, "Download" as a PDF (the bill picture on a PDF page), the
+  sample-bill link, the server's A/B groups and demo video link.
 
 Not yet on iOS: buying a plan (needs Apple In-App Purchase — over the free orders the app says
 "Plan needed"; a plan bought on Android / the website works), staff logins, multiple shops,
-bill picture / PDF, the assistant, leads, push notifications, analytics SDKs.
+the assistant, leads, push notifications, analytics SDKs.
 
 ## Build and test in the cloud (no Mac)
 

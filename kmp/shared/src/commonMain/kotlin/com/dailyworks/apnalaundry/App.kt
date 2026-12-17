@@ -55,9 +55,10 @@ private val wired: Boolean by lazy {
     Di.put<Prefs>(g.prefs)
     Di.put<LaundryRepository>(g.repo)
     Di.put(g.auth)
-    Di.put(LogoStore())
-    Di.put(AppConfigRepository())
-    Di.put(TourVoice())
+    Di.put(LogoStore(g.media))
+    Di.put<AppConfigRepository>(g.appConfig)
+    Di.put(g.experiments)
+    Di.put(TourVoice(g.prefs))
     Di.put(ShopViewModel(g, Di.get()))
     Di.put(AuthViewModel(g.auth))
     Di.put(PaywallViewModel(g))
@@ -65,6 +66,8 @@ private val wired: Boolean by lazy {
     Di.put(g.shops)
     Di.put(g.shopsRepo)
     Di.put(g.staff)
+    // Loaded once at app start so the first order has its sound (Android: MainActivity).
+    com.dailyworks.apnalaundry.ui.components.OrderChime.preload(com.dailyworks.apnalaundry.platform.Context)
     true
 }
 

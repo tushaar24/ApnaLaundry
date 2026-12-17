@@ -5,6 +5,7 @@ import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.core.urlEncode
 import com.dailyworks.apnalaundry.data.LogoStore
+import com.dailyworks.apnalaundry.data.PhoneContacts
 import com.dailyworks.apnalaundry.domain.BillReceipt
 import com.dailyworks.apnalaundry.domain.CombinedReceipt
 import com.dailyworks.apnalaundry.domain.LaundryMath
@@ -12,6 +13,7 @@ import com.dailyworks.apnalaundry.domain.LaundryState
 import com.dailyworks.apnalaundry.domain.Order
 import com.dailyworks.apnalaundry.platform.Context
 import com.dailyworks.apnalaundry.platform.shareImage
+import com.dailyworks.apnalaundry.platform.sharePdf
 import com.dailyworks.apnalaundry.ui.Selectors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,9 +38,9 @@ import org.koin.compose.Di
 /** How a bill left for WhatsApp (analytics `mode`). */
 enum class BillSendMode(val key: String) { IMAGE("image"), TEXT("text") }
 
-// iOS port: no PDF writer (Skia on iOS has no PDF backend) and no file provider — the bill
-// travels as a PNG through the system share sheet ([shareImage]); "Download" shares the same
-// picture (Save Image / Files). BILL_PAGE_URL lives in core (data.BillMessage).
+// iOS port: the bill travels as a PNG through the system share sheet ([shareImage]);
+// "Download" shares a one-page PDF ([sharePdf]; Skia on iOS has no PDF backend, so the page
+// is the bill picture). BILL_PAGE_URL lives in core (data.BillMessage).
 
 private fun cachedLogo(logoId: String) = runCatching { Di.get<LogoStore>().cached(logoId) }.getOrNull()
 
@@ -148,14 +150,14 @@ private fun billText(state: LaundryState, o: Order, link: String?): String {
  * number first (Tumbler Dry, SM Dry Cleaners; Vishal's report 14 Dec 2026).
  */
 private suspend fun modeFor(
-    @Suppress("UNUSED_PARAMETER") context: Context, phoneDigits: String, contactsAllowed: Boolean,
+    context: Context, phoneDigits: String, contactsAllowed: Boolean,
     // When the number can't be looked up: TEXT for a bill (its message carries the bill page link);
     // a combined bill has no page, so it keeps its picture (code review, 16 Dec).
     unknown: BillSendMode = BillSendMode.TEXT,
 ): BillSendMode = when {
     phoneDigits.length != 10 -> BillSendMode.IMAGE // no usable number: the picture + WhatsApp's picker, as always
     !contactsAllowed -> unknown // can't tell if it's saved
-    // iOS: no contacts lookup (the gate always says not allowed), so this is never reached.
+    PhoneContacts.isSaved(context, phoneDigits) -> BillSendMode.IMAGE
     else -> BillSendMode.TEXT
 }
 
@@ -180,11 +182,24 @@ suspend fun sendBillOnWhatsApp(context: Context, state: LaundryState, o: Order, 
     return mode
 }
 
-/** "Download": the bill picture in the share sheet (save or send). Android shares a PDF; iOS has no PDF writer here. */
+/** "Download": Bill-<no>.pdf in the share sheet (save to Files, or send), as on Android. */
 suspend fun shareBillPdf(context: Context, state: LaundryState, o: Order) {
     BillRender.loadFonts()
-    val png = withContext(Dispatchers.Default) { billPng(context, state, o) }
-    shareImage(png, "")
+    val page = withContext(Dispatchers.Default) {
+        I18n.english {
+            val receipt = BillReceipt.of(state, o)
+            PdfPage.of(BillRender.render(context, receipt, cachedLogo(receipt.logoId)))
+        }
+    }
+    sharePdf(page.png, BillRender.W, page.heightPt, "Bill-${o.no().replace('/', '-')}.pdf")
+}
+
+/** A rendered bill as a PDF page: its PNG and its height in points at [BillRender.W] wide. */
+private class PdfPage(val png: ByteArray, val heightPt: Float) {
+    companion object {
+        fun of(image: org.jetbrains.skia.Image) =
+            PdfPage(BillRender.png(image), image.height * BillRender.W / image.width.coerceAtLeast(1))
+    }
 }
 
 /**
@@ -211,11 +226,11 @@ suspend fun sendCombinedBillOnWhatsApp(context: Context, state: LaundryState, cu
     return mode
 }
 
-/** The combined bill picture in the share sheet (save or send); a PDF on Android. */
+/** Combined-bill-<FirstName>-<period>.pdf in the share sheet (save or send), as on Android. */
 suspend fun shareCombinedBillPdf(context: Context, r: CombinedReceipt) {
     BillRender.loadFonts()
-    val png = withContext(Dispatchers.Default) { combinedBillPng(context, r) }
-    shareImage(png, "")
+    val page = withContext(Dispatchers.Default) { I18n.english { PdfPage.of(BillRender.render(context, r, cachedLogo(r.logoId))) } }
+    sharePdf(page.png, BillRender.W, page.heightPt, com.dailyworks.apnalaundry.domain.CombinedBill.fileName(r.customerName, r.period))
 }
 
 /**

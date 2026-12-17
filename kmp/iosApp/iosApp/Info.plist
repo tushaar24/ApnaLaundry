@@ -29,6 +29,10 @@
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSContactsUsageDescription</key>
+	<string>MyLaundry fills a new customer's name and number from your contacts, and checks if a customer's number is saved so their bill opens straight in WhatsApp.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>MyLaundry uses the camera to take a photo of your shop logo for your bills.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>MyLaundry connects to your Bluetooth receipt printer to print bills and tags.</string>
 	<key>UIApplicationSceneManifest</key>

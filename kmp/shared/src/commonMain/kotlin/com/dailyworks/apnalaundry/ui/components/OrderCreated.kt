@@ -35,6 +35,12 @@ import com.dailyworks.apnalaundry.domain.LaundryState
 import com.dailyworks.apnalaundry.ui.Selectors
 import com.dailyworks.apnalaundry.ui.theme.Tokens
 import kotlinx.coroutines.delay
+import com.dailyworks.apnalaundry.platform.SoundPlayer
+import com.dailyworks.apnalaundry.resources.Res
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The "order created" sound — res/raw/order_created.mp3, the owner's pick ("Koiroylers
@@ -42,9 +48,24 @@ import kotlinx.coroutines.delay
  * once at app start so the first order has it.
  */
 object OrderChime {
-    // iOS port: no chime yet (Android plays res/raw/order_created).
-    fun preload(context: Context) = Unit
-    fun play(context: Context) = Unit
+    // iOS: composeResources/files/order_created.mp3 (the same file) through AVAudioPlayer ([SoundPlayer]).
+    private const val KEY = "order_created"
+    private var started = false
+
+    @Suppress("UNUSED_PARAMETER")
+    fun preload(context: Context) {
+        if (started) return
+        started = true
+        CoroutineScope(Dispatchers.Main).launch {
+            val bytes = withContext(Dispatchers.Default) { runCatching { Res.readBytes("files/order_created.mp3") }.getOrNull() }
+            if (bytes != null) SoundPlayer.preload(KEY, bytes) else started = false
+        }
+    }
+
+    fun play(context: Context) {
+        preload(context)
+        SoundPlayer.play(KEY)
+    }
 }
 
 /**

@@ -220,6 +220,14 @@
 					"$(inherited)",
 					"-framework",
 					Shared,
+					"-framework",
+					Contacts,
+					"-framework",
+					ContactsUI,
+					"-framework",
+					PhotosUI,
+					"-framework",
+					AVFAudio,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.dailyworks.apnalaundry;
 				PRODUCT_NAME = MyLaundry;
@@ -252,6 +260,14 @@
 					"$(inherited)",
 					"-framework",
 					Shared,
+					"-framework",
+					Contacts,
+					"-framework",
+					ContactsUI,
+					"-framework",
+					PhotosUI,
+					"-framework",
+					AVFAudio,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.dailyworks.apnalaundry;
 				PRODUCT_NAME = MyLaundry;

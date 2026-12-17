@@ -49,6 +49,8 @@ import com.dailyworks.apnalaundry.ui.tour.TourSteps
 import com.dailyworks.apnalaundry.ui.tour.TourTip
 import kotlinx.coroutines.launch
 import com.dailyworks.apnalaundry.data.PhoneContacts
+import com.dailyworks.apnalaundry.platform.PhoneBook
+import com.dailyworks.apnalaundry.core.Platform
 import com.dailyworks.apnalaundry.data.PhoneContact
 import androidx.compose.ui.text.style.TextOverflow
 import com.dailyworks.apnalaundry.platform.LocalContext
@@ -154,9 +156,32 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
     var picking by remember { mutableStateOf(false) }
     fun fill(c: PhoneContact) { step("contact_picked"); name = c.name; phone = c.phone; pickedPhone = c.phone; picking = false }
     val savedPhones = remember(state.customers) { state.customers.map { it.phone }.toSet() }
-    scope.hashCode(); context.hashCode()
-    // iOS port: no phone-book access yet, so the contacts button is hidden (CONTACTS_ON).
-    fun chooseFromContacts() { contactsTapped = true; step("contacts"); picking = true }
+    // Access refused: the system contact picker needs none (iOS: CNContactPickerViewController).
+    fun systemPicker() {
+        scope.launch {
+            val picked = PhoneBook.pickOne()
+            if (picked == null) { step("contact_none"); Analytics.customerContactsClosed("system", null, false); return@launch }
+            val (pickedName, numbers) = picked
+            val c = numbers.firstNotNullOfOrNull { PhoneContacts.tenDigits(it) }?.let { PhoneContact(pickedName.trim().ifEmpty { it }, it) }
+            Analytics.customerContactPicked("system", ok = c != null, alreadySaved = c != null && c.phone in savedPhones)
+            c?.let(::fill) ?: run { step("contact_no_mobile"); vm.showInfo(tr("That contact has no 10-digit mobile number")) }
+        }
+    }
+    fun chooseFromContacts() {
+        contactsTapped = true
+        step("contacts")
+        val granted = PhoneBook.granted()
+        Analytics.customerContactsTapped(if (granted) "granted" else "asking")
+        if (granted) picking = true else {
+            val askedAt = Platform.nowMs()
+            Analytics.contactsPermissionAsked("customer_sheet", form.ctx)
+            scope.launch {
+                val ok = PhoneBook.requestAccess()
+                Analytics.contactsPermissionAnswered(ok, "customer_sheet", form.ctx, Platform.nowMs() - askedAt)
+                if (ok) picking = true else systemPicker()
+            }
+        }
+    }
     if (picking) {
         ContactPickerSheet(
             state,
@@ -180,7 +205,7 @@ fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: S
                     CustomerFlow.AUTO_SHEET, CustomerFlow.TAP_TO_ADD -> TourSteps.customerFormAddressOptional
                 },
             )
-            if (!editing && CONTACTS_ON) {
+            if (!editing) {
                 Row(
                     Modifier.fillMaxWidth().height(48.dp).rounded(14.dp).background(Tokens.BlueLight).tap { chooseFromContacts() },
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
@@ -417,6 +442,3 @@ fun AddOldBaakiSheet(state: LaundryState, custId: String, vm: ShopViewModel, onD
         }
     }
 }
-
-/** iOS port: the phone's contacts can't be read yet. */
-private const val CONTACTS_ON = false

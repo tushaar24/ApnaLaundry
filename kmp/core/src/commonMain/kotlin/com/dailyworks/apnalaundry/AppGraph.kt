@@ -1,6 +1,9 @@
 package com.dailyworks.apnalaundry
 
+import com.dailyworks.apnalaundry.data.AppConfigRepository
 import com.dailyworks.apnalaundry.data.AuthRepository
+import com.dailyworks.apnalaundry.data.experiments.ExperimentsRepository
+import com.dailyworks.apnalaundry.data.sync.ShopMediaApi
 import com.dailyworks.apnalaundry.data.LaundryRepository
 import com.dailyworks.apnalaundry.data.Prefs
 import com.dailyworks.apnalaundry.data.local.LocalStore
@@ -48,6 +51,10 @@ class AppGraph(
 
     /** Staff (1.0.20): a phone that is only someone's staff — no account of its own (no billing, no shop list). */
     val staffOnly: Boolean get() = shops.list().firstOrNull()?.staff != null
+    // ---- logo / sample bill, A/B groups, app config (Android: LogoStore's api, ExperimentsRepository, AppConfigRepository) ----
+    val media = ShopMediaApi(client, tokens)
+    val experiments = ExperimentsRepository(client, tokens, prefs)
+    val appConfig = AppConfigRepository(client, prefs)
 
     private val _syncing = MutableStateFlow(false)
     /** A sync is running (the Home header shows it). */

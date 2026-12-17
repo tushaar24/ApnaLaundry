@@ -49,7 +49,7 @@ data class ToastState(val text: String, val hasUndo: Boolean)
  */
 class ShopViewModel(
     private val graph: AppGraph,
-    val logos: LogoStore = LogoStore(),
+    val logos: LogoStore = LogoStore(graph.media),
 ) : ViewModel() {
     private val repo: LaundryRepository = graph.repo
     private val prefs: Prefs = graph.prefs
@@ -441,8 +441,8 @@ class ShopViewModel(
         viewModelScope.launch { repo.setGstDefaults(on, pct, mode); sync.requestSync() }
 
     /** Resizes + uploads a picked logo; the id, or the failure for a toast. */
-    suspend fun uploadLogo(uri: Any): Result<String> =
-        runCatching { logos.upload(uri) }.onSuccess { _logoTick.value++; Analytics.logoUploaded() }
+    suspend fun uploadLogo(jpeg: ByteArray): Result<String> =
+        runCatching { logos.upload(jpeg) }.onSuccess { _logoTick.value++; Analytics.logoUploaded() }
 
     private val billUrls = mutableMapOf<String, String>()
     suspend fun billUrl(orderId: Int): String? {
@@ -453,8 +453,11 @@ class ShopViewModel(
         }?.also { billUrls[key] = it }
     }
 
-    /** The sample bill link (bill design): not on iOS yet. */
-    suspend fun sampleBillUrl(): String? = null
+    private var sampleUrl: String? = null
+
+    /** The shop's sample-bill page (onboarding "Test on WhatsApp"); null offline. */
+    suspend fun sampleBillUrl(): String? =
+        sampleUrl ?: runCatching { "$BILL_PAGE_URL${graph.media.sampleBillLink()}" }.getOrNull()?.also { sampleUrl = it }
 
     suspend fun loginPhone(): String = prefs.userPhone.first() ?: state.value.shop.phone
 

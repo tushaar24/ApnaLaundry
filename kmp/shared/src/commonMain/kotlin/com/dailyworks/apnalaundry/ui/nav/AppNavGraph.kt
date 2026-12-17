@@ -21,6 +21,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.compose.composable
@@ -59,6 +60,8 @@ import androidx.savedstate.read
  * (leads, the assistant, push links, the paywall tests).
  */
 private const val NAV_MS = 300
+/** Back: linear so an edge-swipe tracks the finger 1:1 and the rest after release has no slow ease-out tail. */
+private const val POP_MS = 250
 
 @Composable
 fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopVm: ShopViewModel) {
@@ -82,6 +85,14 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
 
     // Keep the saved plan fresh (app start / login): the free-orders gate reads it.
     LaunchedEffect(li) { if (li) runCatching { graph.refreshBilling() } }
+    // ---- A/B groups, contacts permission on the profile, the demo video link (Android AppNavGraph) ----
+    // A/B groups (the guide, the first-customer flow): fetched at app start / right after login, while setup runs.
+    LaunchedEffect(li) { if (li) { graph.experiments.restore(); graph.experiments.refresh() } }
+    // Whether this phone lets the app read contacts, on the CleverTap profile (Contacts_Permission).
+    LaunchedEffect(li) { if (li) Analytics.setContactsPermission(com.dailyworks.apnalaundry.platform.PhoneBook.granted()) }
+    // The demo video link (server-set; saved, else the built-in one).
+    LaunchedEffect(Unit) { graph.appConfig.refresh() }
+    // ---- end ----
     // Sync while the app is open.
     LaunchedEffect(li) { if (li) graph.startForegroundSync() else graph.stopForegroundSync() }
     // The session died (refresh token revoked): back to login. Local data is kept.
@@ -129,8 +140,8 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
         startDestination = start,
         enterTransition = { slideInHorizontally(tween(NAV_MS)) { it } },
         exitTransition = { slideOutHorizontally(tween(NAV_MS)) { -it / 3 } },
-        popEnterTransition = { slideInHorizontally(tween(NAV_MS)) { -it / 3 } },
-        popExitTransition = { slideOutHorizontally(tween(NAV_MS)) { it } },
+        popEnterTransition = { slideInHorizontally(tween(POP_MS, easing = LinearEasing)) { -it / 3 } },
+        popExitTransition = { slideOutHorizontally(tween(POP_MS, easing = LinearEasing)) { it } },
     ) {
         composable(Routes.LOGIN) {
             LoginScreen(onLoggedIn = { afterLogin(authVm.ui.value.outcome) })
