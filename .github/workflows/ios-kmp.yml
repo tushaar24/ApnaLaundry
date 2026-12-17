@@ -1,0 +1,83 @@
+# MyLaundry iOS (Compose Multiplatform, kmp/): builds and tests it in the cloud, no Mac needed.
+#  - logic: the shared code's unit tests on Linux (money maths, GST, sync, login, orders, khata)
+#  - ios: the same tests on an iPhone simulator, then the app itself for the simulator,
+#    uploaded as an artifact (MyLaundry-simulator) — the build Revyl or a Mac's simulator installs.
+# The Linux job runs on pushes / PRs that touch kmp/; the macOS job only by hand (Actions → "iOS app (KMP)" → Run workflow).
+name: iOS app (KMP)
+
+on:
+  push:
+    paths: ["kmp/**", ".github/workflows/ios-kmp.yml"]
+  pull_request:
+    paths: ["kmp/**", ".github/workflows/ios-kmp.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-kmp-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: kmp
+
+jobs:
+  logic:
+    name: Shared logic tests + desktop UI compile (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - name: Unit tests (JVM)
+        run: ./gradlew --no-daemon :core:jvmTest
+      - name: Compose UI compiles (desktop target)
+        run: ./gradlew --no-daemon :shared:compileKotlinDesktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report-jvm
+          path: kmp/core/build/reports/tests/
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS simulator tests + app build (macOS)
+    runs-on: macos-15
+    # Mac minutes are paid: this job runs only when started by hand (Actions → "iOS app (KMP)" →
+    # Run workflow). Store/TestFlight builds go through Xcode Cloud instead.
+    if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('kmp/gradle/libs.versions.toml') }}
+      - run: chmod +x gradlew
+      - name: Unit tests on the iOS simulator (Kotlin/Native)
+        run: ./gradlew --no-daemon :core:iosSimulatorArm64Test
+      - name: Build the app for the simulator
+        run: |
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/xcode ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build
+      - name: Zip the .app
+        run: |
+          cd build/xcode/Build/Products/Debug-iphonesimulator
+          ditto -c -k --sequesterRsrc --keepParent MyLaundry.app "$GITHUB_WORKSPACE/MyLaundry-simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyLaundry-simulator
+          path: MyLaundry-simulator.zip
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report-ios
+          path: kmp/core/build/reports/tests/
+          if-no-files-found: ignore
