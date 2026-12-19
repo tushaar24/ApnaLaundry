@@ -99,6 +99,13 @@ data class BillReceipt(
             return balance - (total - paidOn(o, total))
         }
 
+        /**
+         * Where New order's old baaki / advance switch starts, from [previousKhata] (an edit keeps the
+         * order's saved [Order.khataOnBill] instead): off when the customer has advance with the shop
+         * (owner, 19 Dec 2026: advance is not used on a new bill unless switched on), on otherwise.
+         */
+        fun khataOnBillDefault(previous: Int): Boolean = previous >= 0
+
         /** The onboarding preview: a sample order built from the owner's rates. */
         fun sample(shop: Shop, order: Order, template: String): BillReceipt =
             build(shop, "Sample customer", "", order, sample = true, expressPct = shop.expressPct, template = template,
