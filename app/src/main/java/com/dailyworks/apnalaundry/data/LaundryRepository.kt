@@ -678,17 +678,35 @@ class LaundryRepository(
 
     /**
      * Removes a khata entry put in by mistake (owner, Dec 2026: "some amount added in customer
-     * khata by mistake, how to remove?"): a khata payment (Receive payment) or an old baaki.
-     * Entries made by an order (bill, payment at delivery, paid in advance) are not touched
-     * here — they go with the order. The row becomes a tombstone (synced); the balance follows.
+     * khata by mistake, how to remove?"): a khata payment (Receive payment) or an old baaki goes
+     * whole; from a payment at delivery only the part kept as advance goes; a payment made on an
+     * order before delivery goes and the order's paid-in-advance drops with it (1.0.26, Vishal
+     * 19 Dec). What's allowed is [KhataRemoval.plan]. Removed rows become tombstones (synced).
      */
     suspend fun deleteKhataEntry(entryId: String): CmdResult {
-        val e = ledgerDao.get(entryId)?.takeIf { !it.deleted } ?: return CmdResult(tr("Already removed"))
-        val removable = e.ref == null && (e.kind == LedgerKind.OLD.name || (e.kind == LedgerKind.GOT.name && e.tag == PayTag.RECEIVE.name))
-        if (!removable) return CmdResult(tr("This entry belongs to an order — edit or delete the order instead"))
+        val ent = ledgerDao.get(entryId)?.takeIf { !it.deleted } ?: return CmdResult(tr("Already removed"))
+        val e = ent.toDomain()
+        val order = e.ref?.let { ref -> orderDao.get(ref)?.takeIf { !it.deleted }?.toDomain() }
+        val plan = KhataRemoval.plan(e, order)
+            ?: return CmdResult(tr("This entry belongs to an order — edit or delete the order instead"))
         val undo = snapshot()
-        ledgerDao.insert(e.copy(deleted = true, dirty = true, updatedAt = SyncClock.now()))
-        return CmdResult(tr("Removed {amount} from the khata", "amount" to money(e.amt)), undo)
+        val tomb = ent.copy(deleted = true, dirty = true, updatedAt = SyncClock.now())
+        when (plan.kind) {
+            KhataRemoval.Kind.WHOLE -> ledgerDao.insert(tomb)
+            KhataRemoval.Kind.DELIVERY_ADVANCE -> {
+                val trimmed = KhataRemoval.withoutAdvance(e)
+                ledgerDao.insert(trimmed?.toEntity() ?: tomb)
+            }
+            KhataRemoval.Kind.PREPAID -> db.withTransaction {
+                ledgerDao.insert(tomb)
+                putOrder(KhataRemoval.orderWithoutPrepaid(order!!, plan.amount).toEntity())
+            }
+        }
+        return CmdResult(
+            if (plan.kind == KhataRemoval.Kind.WHOLE) tr("Removed {amount} from the khata", "amount" to money(plan.amount))
+            else tr("Removed {amount} advance", "amount" to money(plan.amount)),
+            undo,
+        )
     }
 
     suspend fun addOldBaaki(custId: String, amount: Int): CmdResult {

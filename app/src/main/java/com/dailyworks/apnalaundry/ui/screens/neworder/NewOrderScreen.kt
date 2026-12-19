@@ -1294,8 +1294,9 @@ private fun BillDateHint(pickupDate: String, editing: com.dailyworks.apnalaundry
 
 /**
  * Old baaki / advance on this bill (Vishal's report, 14 Dec 2026): a customer with something in
- * the khata gets a switch — on (the default, as every bill before 1.0.24) the bill adds the old
- * baaki or takes the advance off "Total to pay"; off, the bill shows this order only. The same
+ * the khata gets a switch — on, the bill adds the old baaki or takes the advance off "Total to
+ * pay"; off, the bill shows this order only. A new order starts with it off for both (advance
+ * 1.0.25, old baaki 1.0.26: [BillReceipt.khataOnBillDefault]); an edit keeps the saved choice. The same
  * choice is used for View bill, Download, Print and WhatsApp (they all read Order.khataOnBill).
  * Also shows the advance while billing (Superstar Dry Cleaners). Nothing shows for a customer
  * with a clear khata.
@@ -1305,7 +1306,7 @@ private fun KhataOnBillCard(
     state: com.dailyworks.apnalaundry.domain.LaundryState, custId: String?, editId: Int?,
     on: Boolean, onChange: (Boolean) -> Unit,
 ) {
-    // A new order starts each customer picked at the default (advance off, old baaki on): a choice
+    // A new order starts each customer picked at the default (off for advance and old baaki): a choice
     // made for one customer must not ride along, hidden, to the next one (code review, 16 Dec).
     // An edit keeps the order's saved choice.
     LaunchedEffect(custId) {
