@@ -18,7 +18,7 @@ android {
         applicationId = "com.dailyworks.apnalaundry"
         minSdk = 24
         targetSdk = 36
-        versionCode = 25
+        versionCode = 26
         versionName = "1.0.25"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
