@@ -90,10 +90,14 @@ fun CollectPaymentSheet(state: LaundryState, orderId: Int, vm: ShopViewModel, on
     val oldBal = Selectors.balance(state, o.custId, o.id)
     val billDue = total - pre
     val due = billDue + oldBal
-    // Nothing to collect (paid in advance / advance covers it): the box starts empty and
-    // "Mark delivered" hands it over — Got cash / Got UPI stay for extra money only.
-    // Before Dec 2026 the box said ₹0, both buttons were off and owners typed ₹1 to deliver.
-    val nothingDue = due <= 0
+    // Nothing to collect (paid in advance / the khata advance covers it): no sheet at all — the
+    // order is delivered straight away, with Undo on the snackbar (Vishal, 19 Dec 2026: owners kept
+    // typing the bill again, which landed as advance). Cash / UPI is asked only when something is due.
+    val nothingDue = !LaundryMath.deliveryNeedsPayment(total, pre, oldBal)
+    if (nothingDue) {
+        LaunchedEffect(orderId) { vm.deliver(orderId, 0, PayMethod.NONE); onDismiss() }
+        return
+    }
     var payAmt by remember { mutableStateOf(if (nothingDue) "" else due.toString()) }
     // Part cash, part UPI: two boxes; UPI follows "amount − cash" until typed in.
     var split by remember { mutableStateOf(false) }

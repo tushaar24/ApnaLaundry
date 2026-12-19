@@ -114,6 +114,13 @@ object LaundryMath {
         return Allocation(cover, toOld, toAdv, newBalance, billDue, prepaid + cover)
     }
 
+    /**
+     * Whether delivering asks for money: what's left on this bill (total − paid in advance) plus
+     * the customer's khata without it (+ old baaki / − advance) is above ₹0. When it isn't, the
+     * order is delivered without the Collect payment sheet (1.0.26).
+     */
+    fun deliveryNeedsPayment(total: Int, prepaid: Int, oldBalance: Int): Boolean = total - prepaid + oldBalance > 0
+
     /** Allocation when receiving a standalone khata payment (not tied to a delivery). */
     fun receiveAllocation(oldBalance: Int, amountReceived: Int): Pair<Int, Int> {
         val toOld = min(amountReceived, max(0, oldBalance))

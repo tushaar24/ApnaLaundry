@@ -101,10 +101,11 @@ data class BillReceipt(
 
         /**
          * Where New order's old baaki / advance switch starts, from [previousKhata] (an edit keeps the
-         * order's saved [Order.khataOnBill] instead): off when the customer has advance with the shop
-         * (owner, 19 Dec 2026: advance is not used on a new bill unless switched on), on otherwise.
+         * order's saved [Order.khataOnBill] instead): off when the customer has advance (1.0.25) or old
+         * baaki (1.0.26, Vishal 19 Dec) — neither goes on a new bill unless the owner switches it on.
+         * On for a clear khata (no switch shows), as before.
          */
-        fun khataOnBillDefault(previous: Int): Boolean = previous >= 0
+        fun khataOnBillDefault(previous: Int): Boolean = previous == 0
 
         /** The onboarding preview: a sample order built from the owner's rates. */
         fun sample(shop: Shop, order: Order, template: String): BillReceipt =

@@ -75,7 +75,9 @@ import kotlin.math.min
 private data class KhataRow(
     val title: String, val sub: String, val amount: String, val amtColor: Color,
     val after: String, val isAdd: Boolean, val icBg: Color, val icFg: Color,
-    val removableId: String? = null, // a khata payment / old baaki the owner may remove (put in by mistake)
+    val removableId: String? = null, // an entry the owner may remove (put in by mistake): KhataRemoval.plan
+    val removal: com.dailyworks.apnalaundry.domain.KhataRemoval.Plan? = null,
+    val orderNo: String = "", // "Paid for order #n": n
 )
 
 @Composable
@@ -197,7 +199,16 @@ fun CustomerScreen(shopVm: ShopViewModel, navigator: AppNavigator, custId: Strin
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { removing = null },
                         title = { Text(tr("Remove this entry?")) },
-                        text = { Text(tr("{title} {amount} will be removed from {name}'s khata. Use this only if it was put in by mistake.", "title" to r.title, "amount" to r.amount, "name" to nm)) },
+                        text = {
+                            val amt = Money.rupees(r.removal?.amount ?: 0)
+                            Text(when (r.removal?.kind) {
+                                com.dailyworks.apnalaundry.domain.KhataRemoval.Kind.DELIVERY_ADVANCE ->
+                                    tr("The {amount} kept as advance will be removed from {name}'s khata. The rest of this payment stays. Use this only if it was put in by mistake.", "amount" to amt, "name" to nm)
+                                com.dailyworks.apnalaundry.domain.KhataRemoval.Kind.PREPAID ->
+                                    tr("{amount} paid for order #{no} will be removed, so {name} owes it again. Use this only if it was put in by mistake.", "amount" to amt, "no" to r.orderNo, "name" to nm)
+                                else -> tr("{title} {amount} will be removed from {name}'s khata. Use this only if it was put in by mistake.", "title" to r.title, "amount" to r.amount, "name" to nm)
+                            })
+                        },
                         confirmButton = { androidx.compose.material3.TextButton(onClick = { r.removableId?.let { shopVm.deleteKhataEntry(it) }; removing = null }) { Text(tr("Remove"), color = Tokens.OrangeText) } },
                         dismissButton = { androidx.compose.material3.TextButton(onClick = { removing = null }) { Text(tr("Keep")) } },
                     )
@@ -241,9 +252,11 @@ private fun khataRows(state: com.dailyworks.apnalaundry.domain.LaundryState, cus
             }
         }
         val fg = if (isAdd) Tokens.OrangeText else Tokens.BlueText
-        val removable = e.ref == null && (e.kind == LedgerKind.OLD || (e.kind == LedgerKind.GOT && e.tag == PayTag.RECEIVE))
+        val refOrder = e.ref?.let { Selectors.order(state, it) }
+        val removal = com.dailyworks.apnalaundry.domain.KhataRemoval.plan(e, refOrder)
         KhataRow(
-            removableId = if (removable) e.id else null,
+            removableId = if (removal != null) e.id else null, removal = removal,
+            orderNo = refOrder?.no()?.toString() ?: e.ref?.toString().orEmpty(),
             title = title, sub = sub, amount = (if (isAdd) "+ " else "− ") + Money.rupees(e.amt), amtColor = fg,
             after = balWord(run), isAdd = isAdd,
             icBg = if (isAdd) Tokens.OrangeLight else Tokens.BlueLight, icFg = if (isAdd) Tokens.OrangeText else Tokens.BlueText,
