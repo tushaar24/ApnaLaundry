@@ -66,5 +66,7 @@ val appModule = module {
     viewModel { AuthViewModel(get()) }
     viewModel { PaywallViewModel(get(), get(), get()) }
     viewModel { com.dailyworks.apnalaundry.ui.screens.leads.LeadsViewModel(get(), get()) }
-    viewModel { AssistantViewModel(get(), get(), get(), get(), get()) }
+    viewModel { AssistantViewModel(get(), get(), get(), get(), get(), contactsNamed = { name ->
+        com.dailyworks.apnalaundry.ui.screens.assistant.VoiceOrders.contactsNamed(name, com.dailyworks.apnalaundry.data.PhoneContacts.loadIfAllowed(androidContext()))
+    }) }
 }

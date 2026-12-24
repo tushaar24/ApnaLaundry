@@ -113,6 +113,7 @@ fun AssistantScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String
     val bubbles by vm.bubbles.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val voice by vm.voice.collectAsStateWithLifecycle()
+    val voiceOrders by vm.voiceOrders.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var input by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -190,6 +191,7 @@ fun AssistantScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String
                 else Welcome(
                     onAsk = { q -> vm.ask(q, "chip") },
                     onStart = { q -> input = q },
+                    onOrder = if (voiceOrders) vm::startOrder else null,
                 )
             } else {
                 LazyColumn(
@@ -233,7 +235,7 @@ private fun FirstOrderStart() {
 }
 
 @Composable
-private fun Welcome(onAsk: (String) -> Unit, onStart: (String) -> Unit) {
+private fun Welcome(onAsk: (String) -> Unit, onStart: (String) -> Unit, onOrder: (() -> Unit)?) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -250,7 +252,7 @@ private fun Welcome(onAsk: (String) -> Unit, onStart: (String) -> Unit) {
             Chip(tr("Who has baaki?")) { onAsk(tr("Which customers have baaki?")) }
             Chip(tr("Which orders are ready?")) { onAsk(tr("Which orders are ready?")) }
             Chip(tr("This month's sales")) { onAsk(tr("How were sales this month?")) }
-            Chip(tr("New order for…")) { onStart(tr("New order for") + " ") }
+            Chip(tr("New order for…")) { onOrder?.invoke() ?: onStart(tr("New order for") + " ") }
             Chip(tr("Send bill to…")) { onStart(tr("Send the bill of the last order of") + " ") }
             Chip(tr("Khata of…")) { onStart(tr("Show the khata of") + " ") }
         }
@@ -321,6 +323,11 @@ private fun CardView(card: AssistantCard, key: String, state: LaundryState, vm: 
     val scope = rememberCoroutineScope()
     when (card) {
         is AssistantCard.NewOrder -> NewOrderCard(card, state, vm, shopVm, navigator, scope)
+        is AssistantCard.VoiceOrder -> VoiceOrderCard(
+            card, state, vm, shopVm, scope,
+            orderSaved = { id -> SavedOrder(id, card.key, state, vm, shopVm, navigator, scope) },
+            plans = { retry -> PlanNeeded(navigator, retry) },
+        )
         is AssistantCard.SendBill -> SendBillCard(card.orderId, key, used, state, vm, shopVm, navigator, scope)
         is AssistantCard.StatusUpdates -> StatusCard(card.orderIds, key, used, state, vm)
         is AssistantCard.Reminder -> ReminderCard(card.custId, key, used, state, vm, shopVm)
@@ -431,26 +438,38 @@ private fun NewOrderCard(
             }
             AssistantViewModel.Draft.Saving -> Text(tr("Saving…"), style = fig(14, FontWeight.SemiBold, Tokens.Muted))
             AssistantViewModel.Draft.Cancelled -> Text(tr("Not saved"), style = fig(14, FontWeight.SemiBold, Tokens.Muted))
-            AssistantViewModel.Draft.NeedsPlan -> {
-                Text(tr("Your free orders are used up. Choose a plan to save more orders."), style = fig(14, FontWeight.SemiBold, Tokens.OrangeText))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineButton(tr("Try again"), Modifier.weight(1f), height = 48.dp) { save() }
-                    PrimaryButton(tr("See plans"), Modifier.weight(1.4f), height = 48.dp) {
-                        Analytics.freeOrdersOverPlansTapped()
-                        navigator.openNewOrder(from = "assistant")
-                    }
-                }
-            }
-            is AssistantViewModel.Draft.Saved -> {
-                val o = Selectors.order(state, status.orderId)
-                DoneText(tr("Saved ✓ Order #{no}", "no" to (o?.no() ?: status.orderId)))
-                if (o != null && o.lines.isNotEmpty()) {
-                    SendBillButtons(o.id, "${card.key}:bill", state, vm, shopVm, navigator, scope)
-                } else if (o != null) {
-                    OutlineButton(tr("Open order"), Modifier.fillMaxWidth(), height = 48.dp) { navigator.openOrder(o.id, "assistant") }
-                }
-            }
+            AssistantViewModel.Draft.NeedsPlan -> PlanNeeded(navigator) { save() }
+            is AssistantViewModel.Draft.Saved -> SavedOrder(status.orderId, card.key, state, vm, shopVm, navigator, scope)
+            AssistantViewModel.Draft.Replaced -> Unit // VoiceOrderCard only
         }
+    }
+}
+
+/** The free orders are used up: try again (paid meanwhile) or see the plans. */
+@Composable
+private fun PlanNeeded(navigator: AppNavigator, retry: () -> Unit) {
+    Text(tr("Your free orders are used up. Choose a plan to save more orders."), style = fig(14, FontWeight.SemiBold, Tokens.OrangeText))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlineButton(tr("Try again"), Modifier.weight(1f), height = 48.dp) { retry() }
+        PrimaryButton(tr("See plans"), Modifier.weight(1.4f), height = 48.dp) {
+            Analytics.freeOrdersOverPlansTapped()
+            navigator.openNewOrder(from = "assistant")
+        }
+    }
+}
+
+/** An order saved from its card: its number, and the bill to send. */
+@Composable
+private fun SavedOrder(
+    orderId: Int, key: String, state: LaundryState, vm: AssistantViewModel, shopVm: ShopViewModel,
+    navigator: AppNavigator, scope: CoroutineScope,
+) {
+    val o = Selectors.order(state, orderId)
+    DoneText(tr("Saved ✓ Order #{no}", "no" to (o?.no() ?: orderId)))
+    if (o != null && o.lines.isNotEmpty()) {
+        SendBillButtons(o.id, "$key:bill", state, vm, shopVm, navigator, scope)
+    } else if (o != null) {
+        OutlineButton(tr("Open order"), Modifier.fillMaxWidth(), height = 48.dp) { navigator.openOrder(o.id, "assistant") }
     }
 }
 
