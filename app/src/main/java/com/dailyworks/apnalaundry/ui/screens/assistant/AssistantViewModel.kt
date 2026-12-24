@@ -5,8 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.AppDate
+import com.dailyworks.apnalaundry.core.I18n
+import com.dailyworks.apnalaundry.core.SoundText
+import com.dailyworks.apnalaundry.core.SpokenPhone
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.data.LaundryRepository
+import com.dailyworks.apnalaundry.data.PhoneContact
 import com.dailyworks.apnalaundry.data.assistant.AssistantApi
 import com.dailyworks.apnalaundry.data.assistant.AssistantException
 import com.dailyworks.apnalaundry.data.assistant.AssistantMessage
@@ -50,6 +54,8 @@ class AssistantViewModel(
     private val billing: BillingRepository,
     private val shopDir: ShopDirectory,
     private val recorder: VoiceRecorder,
+    /** People of a name in the phone's contacts, when the owner allowed them. */
+    private val contactsNamed: suspend (String) -> List<PhoneContact> = { emptyList() },
 ) : ViewModel() {
 
     enum class Who { OWNER, ASSISTANT, ERROR }
@@ -69,6 +75,8 @@ class AssistantViewModel(
         data object Cancelled : Draft
         /** Free orders used up — the owner needs a plan first. */
         data object NeedsPlan : Draft
+        /** The owner added to it: a newer card has this order now. */
+        data object Replaced : Draft
     }
 
     private val _bubbles = MutableStateFlow<List<Bubble>>(emptyList())
@@ -88,6 +96,18 @@ class AssistantViewModel(
     private val _used = MutableStateFlow<Set<String>>(emptySet())
     val used: StateFlow<Set<String>> = _used
 
+    /** What the owner changed on VoiceOrders cards, by card key (kept while the card scrolls away). */
+    private val _fixes = MutableStateFlow<Map<String, OrderFix>>(emptyMap())
+    val fixes: StateFlow<Map<String, OrderFix>> = _fixes
+
+    /** The new order card is on for this owner (the server's list). */
+    val voiceOrders: StateFlow<Boolean> = api.voiceOrders.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    init {
+        // The list can change any time: asked again whenever Ask opens.
+        viewModelScope.launch { runCatching { api.refreshEnabled() } }
+    }
+
     private val shop = repo.state.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The conversation in the chat-completions shape: user / assistant / tool messages. */
@@ -100,9 +120,13 @@ class AssistantViewModel(
     fun ask(text: String, via: String) {
         val q = text.trim().take(1000)
         if (q.isEmpty() || _busy.value) return
+        // "New order for" sent as it is: say what to tell, instead of asking the model half a sentence.
+        if (voiceOrders.value && q.equals(tr("New order for").trim(), ignoreCase = true)) return startOrder()
         add(Who.OWNER, q)
         Analytics.assistantAsked(via, q.length)
         val turnStart = history.size
+        val turn = if (voiceOrders.value) VoiceTurn(SpokenPhone.find(q, I18n.language.code)) else null
+        if (turn != null && numberForCard(q, turn.heard)) return
         history += msg("user", q)
         _busy.value = true
         viewModelScope.launch {
@@ -119,10 +143,13 @@ class AssistantViewModel(
                 while (true) {
                     rounds++
                     val st = shop.filterNotNull().first()
-                    val runner = AssistantTools(st)
+                    val runner = AssistantTools(st, voice = turn)
                     val reply = api.chat(
-                        listOf(system(st, runner)) + window(turnStart),
-                        if (force) AssistantTools.SCHEMA_WITH_REPLY else AssistantTools.SCHEMA,
+                        listOf(system(st, runner, turn)) + window(turnStart),
+                        when {
+                            turn != null -> if (force) AssistantTools.VOICE_SCHEMA_WITH_REPLY else AssistantTools.VOICE_SCHEMA
+                            else -> if (force) AssistantTools.SCHEMA_WITH_REPLY else AssistantTools.SCHEMA
+                        },
                         mustUseTool = force,
                     )
                     force = false
@@ -147,11 +174,14 @@ class AssistantViewModel(
                         break
                     }
                     history += toolCalls(reply, rounds)
+                    val says = mutableListOf<String?>() // what the app itself says about each new order
                     reply.tool_calls.forEachIndexed { i, call ->
                         tools += call.function.name
                         val sig = call.function.name + "|" + call.function.arguments
                         val content = made[sig] ?: run {
-                            val out = runner.run(call.function.name, call.function.arguments)
+                            val raw = runner.run(call.function.name, call.function.arguments)
+                            val out = (raw.card as? AssistantCard.VoiceOrder)?.let { ToolOutcome(raw.json, placed(it, st, cards)) } ?: raw
+                            says += (out.card as? AssistantCard.VoiceOrder)?.let { VoiceOrders(st).say(it.ask, _fixes.value[it.key] ?: OrderFix()) } ?: raw.question
                             out.card?.let { c -> cards += c; Analytics.assistantCardShown(cardName(c)) }
                             (if (out.card != null) cardOnScreen(out.json) else out.json).also { if (out.card != null) made[sig] = it }
                         }
@@ -160,6 +190,11 @@ class AssistantViewModel(
                             put("tool_call_id", call.id.ifBlank { "call_${rounds}_$i" })
                             put("content", content)
                         }
+                    }
+                    // Only new orders: the app's own words, in the owner's language, straight away.
+                    if (says.isNotEmpty() && says.all { it != null }) {
+                        answer = says.filterNotNull().distinct().joinToString("\n")
+                        break
                     }
                 }
                 if (nudgeAt >= 0) repeat(2) { history.removeAt(nudgeAt) }
@@ -178,6 +213,86 @@ class AssistantViewModel(
                 _busy.value = false
             }
         }
+    }
+
+    // ---------------- voice orders ----------------
+
+    /** "New order": what to say, with an example. */
+    fun startOrder() {
+        if (_busy.value) return
+        add(Who.ASSISTANT, tr("Tap the mic and say the customer's name, mobile number and clothes. For example: “Ramesh, 98765 43210, 3 shirts iron”."))
+    }
+
+    fun fix(key: String, change: (OrderFix) -> OrderFix) = _fixes.update { it + (key to change(it[key] ?: OrderFix())) }
+
+    /** The card's "Find in contacts", once allowed: one person of that name = their number, several = to tap. */
+    suspend fun findInContacts(key: String, name: String): Boolean {
+        val found = contactsNamed(name)
+        if (found.isNotEmpty()) fix(key) { it.copy(contacts = found, phone = found.singleOrNull()?.phone ?: it.phone) }
+        return found.isNotEmpty()
+    }
+
+    /** The newest order card not saved or cancelled yet. */
+    private fun openOrders(): List<AssistantCard.VoiceOrder> =
+        _bubbles.value.asReversed().flatMap { it.cards }.filterIsInstance<AssistantCard.VoiceOrder>().filter { _drafts.value[it.key] == null }
+
+    /**
+     * A new order card about to show: the number looked up in the phone's contacts
+     * if none was said, and an unsaved card for the same person ([thisTurn] aside)
+     * gives way to it, with what the owner had filled in.
+     */
+    private suspend fun placed(card: AssistantCard.VoiceOrder, st: LaundryState, thisTurn: List<AssistantCard>): AssistantCard.VoiceOrder {
+        var c = card
+        val old = openOrders().firstOrNull { o -> o !in thisTurn && (o.ask.name.isBlank() || SoundText.key(o.ask.name) == SoundText.key(c.ask.name)) }
+        if (old != null) {
+            val was = _fixes.value[old.key] ?: OrderFix()
+            val said = c.ask.phone.length == 10
+            _fixes.update {
+                it + (c.key to was.copy(
+                    custId = was.custId.takeUnless { said }, isNew = was.isNew && !said,
+                    phone = if (said) null else was.phone ?: old.ask.phone.takeIf { p -> p.length > c.ask.phone.length },
+                    prices = was.prices.filterKeys { k -> k.substringBefore(':').toIntOrNull()?.let { i -> old.ask.lines.getOrNull(i)?.item == c.ask.lines.getOrNull(i)?.item } == true },
+                ))
+            }
+            draft(old.key, Draft.Replaced)
+        }
+        val who = VoiceOrders(st).plan(c.ask, _fixes.value[c.key] ?: OrderFix()).whose
+        if (who is Whose.New && who.phone.isBlank() && who.name.isNotBlank()) {
+            val found = contactsNamed(who.name)
+            if (found.isNotEmpty()) c = c.copy(ask = c.ask.copy(contacts = found, phone = found.singleOrNull()?.phone.orEmpty()))
+        }
+        val p = VoiceOrders(st).plan(c.ask, _fixes.value[c.key] ?: OrderFix())
+        Analytics.assistantOrderDrafted(
+            customer = when (p.whose) { is Whose.Saved -> "saved"; is Whose.New -> "new"; is Whose.Choose -> "choose" },
+            number = when {
+                p.whose !is Whose.New -> null
+                c.ask.contacts.isNotEmpty() -> "contacts"
+                p.whose.phone.length == 10 -> "said"
+                p.whose.phone.isNotBlank() -> "partial"
+                else -> "missing"
+            },
+            newItems = p.lines.count { it.asksPrice }, serviceGuessed = p.lines.any { it.guessed },
+        )
+        return c
+    }
+
+    /** The answer to "give their mobile number": put on the waiting card at once, without the model. */
+    private fun numberForCard(q: String, heard: SpokenPhone.Heard): Boolean {
+        val st = shop.value ?: return false
+        val old = openOrders().firstOrNull() ?: return false
+        val was = _fixes.value[old.key] ?: OrderFix()
+        if (VoiceOrders(st).plan(old.ask, was).whose is Whose.Saved || !VoiceOrders.onlyNumber(heard, old.ask.name)) return false
+        val byPhone = st.customers.firstOrNull { it.phone == heard.number }
+        val card = AssistantCard.VoiceOrder("d${System.nanoTime()}", old.ask.copy(phone = heard.number.orEmpty(), custId = byPhone?.id, choices = emptyList(), contacts = emptyList()))
+        val fix = was.copy(custId = null, isNew = false, phone = null, contacts = null)
+        _fixes.update { it + (card.key to fix) }
+        draft(old.key, Draft.Replaced)
+        val say = VoiceOrders(st).say(card.ask, fix)
+        history += msg("user", q)
+        history += msg("assistant", say)
+        add(Who.ASSISTANT, say, listOf(card))
+        Analytics.assistantCardShown(cardName(card))
+        return true
     }
 
     // ---------------- voice ----------------
@@ -249,6 +364,9 @@ class AssistantViewModel(
 
     fun draft(key: String, d: Draft) = _drafts.update { it + (key to d) }
 
+    /** Back to waiting for the owner. */
+    fun dropDraft(key: String) = _drafts.update { it - key }
+
     fun orderSaved(key: String, orderId: Int, customer: String, total: Int) {
         draft(key, Draft.Saved(orderId))
         val no = shop.value?.orders?.firstOrNull { it.id == orderId }?.no() ?: orderId.toString()
@@ -267,7 +385,7 @@ class AssistantViewModel(
         if (_busy.value) return
         cancelVoice()
         history.clear(); done.clear()
-        _bubbles.value = emptyList(); _drafts.value = emptyMap(); _used.value = emptySet()
+        _bubbles.value = emptyList(); _drafts.value = emptyMap(); _fixes.value = emptyMap(); _used.value = emptySet()
     }
 
     override fun onCleared() {
@@ -310,7 +428,7 @@ class AssistantViewModel(
         return history.subList(from, history.size).toList()
     }
 
-    private fun system(st: LaundryState, tools: AssistantTools): JsonObject {
+    private fun system(st: LaundryState, tools: AssistantTools, turn: VoiceTurn?): JsonObject {
         val today = LocalDate.now()
         val iso = today.toString()
         val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
@@ -335,8 +453,12 @@ class AssistantViewModel(
             appendLine("- Short and simple: 1-4 lines. No tables, no headings, no markdown; a few \"• \" lines are fine.")
             appendLine("- Money as ₹ with Indian commas (₹1,25,000). Baaki = money a customer still owes (their khata). Advance = they paid extra.")
             appendLine("- ALWAYS use the tools for shop data. Never guess customers, orders, prices or numbers.")
-            appendLine("- Customers: for any action just pass customer_name (and customer_phone if the owner said a number). The app checks whether they are already saved — by number, then name — and takes them automatically; for a new order with someone not saved, they become a new customer (needs a 10-digit number: ask if missing). If the app says several match, ask which one (name + last 4 digits). Use find_customers only to look someone up.")
-            appendLine("- New order: once the customer and clothes are clear, call create_order straight away — don't ask \"shall I make it?\"; its card with the Save order button IS the confirmation. Items come from the rate card below (service_id + item); \"press\" = iron. If the owner didn't say the service and the item is in more than one, ask. Then say \"Check and tap Save order\". Never say it is saved.")
+            if (turn != null) appendLine("- Customers: for any action just pass customer_name (and customer_phone if the owner said a number). The app finds them. Use find_customers only to look someone up.")
+            else appendLine("- Customers: for any action just pass customer_name (and customer_phone if the owner said a number). The app checks whether they are already saved — by number, then name — and takes them automatically; for a new order with someone not saved, they become a new customer (needs a 10-digit number: ask if missing). If the app says several match, ask which one (name + last 4 digits). Use find_customers only to look someone up.")
+            if (turn != null) {
+                appendLine("- New order: as soon as the owner wants an order made, call create_order with exactly what they said, in any language — even with only a name, no clothes, or nothing but \"make an order\". A home pickup needs no clothes (pickup = home). No find_customers first. NEVER ask for the number, the service, a price, pickup or delivery yourself, never say an item or customer isn't there, never count digits: the app does all that on the card. To add to or correct an order that isn't saved yet, call create_order again with the WHOLE order: customer, number and all clothes from this chat.")
+                turn.heard.all.takeIf { it.isNotEmpty() }?.let { appendLine("- Mobile number in the owner's last message: ${it.joinToString(", ")}. Use it as it is.") }
+            } else appendLine("- New order: once the customer and clothes are clear, call create_order straight away — don't ask \"shall I make it?\"; its card with the Save order button IS the confirmation. Items come from the rate card below (service_id + item); \"press\" = iron. If the owner didn't say the service and the item is in more than one, ask. Then say \"Check and tap Save order\". Never say it is saved.")
             appendLine("- Bills, status updates, reminders, any WhatsApp message: send_bill / send_status_update / send_khata_reminder / whatsapp_message. They show a WhatsApp button the owner taps — never say a message was sent or WhatsApp was opened.")
             appendLine("- Never mention tool names or ids (find_orders, c12…) — speak like a helper in the shop.")
             appendLine("- \"Last order\" of a customer = their newest order (find_orders with customer_id).")
@@ -360,7 +482,8 @@ class AssistantViewModel(
             appendLine()
             appendLine("Shop now: ${st.customers.size} customers, ${st.orders.count { LaundryMath.isOpen(it) }} open orders.")
             if (st.orders.isEmpty()) {
-                appendLine("- This shop has NO orders yet. Your only job now is their first order: ask for the customer's name, 10-digit mobile and the clothes (which service, how many), then create_order. If they ask something else, answer in one line and bring them back to the first order.")
+                if (turn != null) appendLine("- This shop has NO orders yet. Your only job now is their first order: call create_order with whatever they say about it. If they ask something else, answer in one line and bring them back to the first order.")
+                else appendLine("- This shop has NO orders yet. Your only job now is their first order: ask for the customer's name, 10-digit mobile and the clothes (which service, how many), then create_order. If they ask something else, answer in one line and bring them back to the first order.")
             }
             if (done.isNotEmpty()) {
                 appendLine()
@@ -440,7 +563,7 @@ class AssistantViewModel(
         private const val MAX_VOICE_MS = 25_000L
 
         fun cardName(c: AssistantCard) = when (c) {
-            is AssistantCard.NewOrder -> "new_order"
+            is AssistantCard.NewOrder, is AssistantCard.VoiceOrder -> "new_order"
             is AssistantCard.SendBill -> "send_bill"
             is AssistantCard.StatusUpdates -> "status_update"
             is AssistantCard.Reminder -> "reminder"

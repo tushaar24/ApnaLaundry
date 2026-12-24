@@ -2,6 +2,7 @@ package com.dailyworks.apnalaundry.ui.screens.assistant
 
 import com.dailyworks.apnalaundry.core.AppDate
 import com.dailyworks.apnalaundry.core.Money
+import com.dailyworks.apnalaundry.core.SpokenPhone
 import com.dailyworks.apnalaundry.core.i18n
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.domain.Customer
@@ -40,6 +41,8 @@ import kotlin.math.abs
 sealed interface AssistantCard {
     /** A new order priced from the rate card, waiting for "Save order". [key] tracks its save. */
     data class NewOrder(val key: String, val draft: OrderDraft) : AssistantCard
+    /** A new order as said, gaps filled in on the card (owners with VoiceOrders on). */
+    data class VoiceOrder(val key: String, val ask: OrderAsk) : AssistantCard
     data class SendBill(val orderId: Int) : AssistantCard
     data class StatusUpdates(val orderIds: List<Int>) : AssistantCard
     data class Reminder(val custId: String) : AssistantCard
@@ -116,8 +119,16 @@ data class RatePlan(val service: Service?, val deleteId: String?, val isNew: Boo
 /** A tool can't do what was asked; the message goes back to the model (or to the owner when tapped). */
 class PlanException(message: String) : Exception(message)
 
-/** A tool's answer for the model, and what (if anything) to show the owner. */
-class ToolOutcome(val json: String, val card: AssistantCard? = null)
+/**
+ * A tool's answer for the model, and what (if anything) to show the owner. [question]: asked as is,
+ * in the app's language, without going back to the model.
+ */
+class ToolOutcome(val json: String, val card: AssistantCard? = null, val question: String? = null)
+
+/** The owner's message for VoiceOrders: the numbers heard in it, and those its orders already took. */
+class VoiceTurn(val heard: SpokenPhone.Heard) {
+    val taken = mutableSetOf<String>()
+}
 
 /**
  * The assistant's tools, run on the phone against the shop on screen. Reads
@@ -125,7 +136,12 @@ class ToolOutcome(val json: String, val card: AssistantCard? = null)
  * [AssistantCard] for the owner to tap. Status words, khata and money follow
  * the app's own maths (LaundryMath, EarningsMath, StatusMessage).
  */
-class AssistantTools(private val st: LaundryState, private val today: String = AppDate.TODAY) {
+class AssistantTools(
+    private val st: LaundryState,
+    private val today: String = AppDate.TODAY,
+    /** Set for owners with VoiceOrders on: create_order then never refuses. */
+    private val voice: VoiceTurn? = null,
+) {
 
     fun run(name: String, rawArgs: String): ToolOutcome {
         val a = runCatching { Json.parseToJsonElement(rawArgs.ifBlank { "{}" }).jsonObject }.getOrNull()
@@ -139,7 +155,7 @@ class AssistantTools(private val st: LaundryState, private val today: String = A
                 "sales_report" -> salesReport(a)
                 "baaki_list" -> baakiList(a)
                 "rate_list" -> ToolOutcome(rateCard())
-                "create_order" -> createOrder(a)
+                "create_order" -> if (voice != null) voiceOrder(a, voice) else createOrder(a)
                 "send_bill" -> sendBill(a)
                 "send_status_update" -> sendStatus(a)
                 "send_khata_reminder" -> reminder(a)
@@ -337,6 +353,17 @@ class AssistantTools(private val st: LaundryState, private val today: String = A
     }.trim()
 
     // ---------------- writes (cards only) ----------------
+
+    private fun voiceOrder(a: JsonObject, turn: VoiceTurn): ToolOutcome =
+        when (val r = VoiceOrders(st, today).read(a, turn.heard, turn.taken)) {
+            is VoiceOrders.Read.Question -> ToolOutcome(
+                buildJsonObject { put("order_made", false); put("asked_the_owner", r.say) }.toString(), question = r.say,
+            )
+            is VoiceOrders.Read.Card -> ToolOutcome(
+                buildJsonObject { put("shown_to_owner", true); put("saved", false) }.toString(),
+                AssistantCard.VoiceOrder("d${System.nanoTime()}", r.ask),
+            )
+        }
 
     private fun createOrder(a: JsonObject): ToolOutcome {
         // The customer: an existing one (by id, number or name — taken automatically),
@@ -815,7 +842,7 @@ class AssistantTools(private val st: LaundryState, private val today: String = A
     // ---------------- helpers ----------------
 
     /** The order as it will save: express from its %, the shop's GST — for the total on the card. */
-    private fun priced(lines: List<OrderLine>, express: Boolean, exPct: Int): Order {
+    internal fun priced(lines: List<OrderLine>, express: Boolean, exPct: Int): Order {
         val o = Order(
             id = 0, custId = "", pickup = Route.SHOP, delivery = Route.SHOP, pickupDate = today, pickupTime = "",
             deliveryDate = "", deliveryTime = "", ddAuto = false, status = OrderStatus.RECEIVED, cancelReason = "",
@@ -1002,7 +1029,7 @@ class AssistantTools(private val st: LaundryState, private val today: String = A
     private fun clip(s: String) = if (s.length <= 6000) s else s.take(6000) + "…(cut)"
 
     companion object {
-        private val HONORIFICS = setOf("ji", "bhai", "bhaiya", "bhaiyya", "didi", "aunty", "uncle", "sir", "madam", "mam", "ka", "ki", "ke", "ko")
+        internal val HONORIFICS = setOf("ji", "bhai", "bhaiya", "bhaiyya", "didi", "aunty", "uncle", "sir", "madam", "mam", "ka", "ki", "ke", "ko")
 
         /** The status card's button — the same words the model is told to use. */
         fun statusButton(from: OrderStatus, to: OrderStatus) = when (to) {
@@ -1027,14 +1054,14 @@ class AssistantTools(private val st: LaundryState, private val today: String = A
             else -> null
         }
 
-        private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-        private fun singular(s: String) = when {
+        internal fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        internal fun singular(s: String) = when {
             s.length > 4 && s.endsWith("es") && !s.endsWith("ses") -> s.dropLast(2)
             s.length > 3 && s.endsWith("s") -> s.dropLast(1)
             else -> s
         }
 
-        private fun lev(a: String, b: String): Int {
+        internal fun lev(a: String, b: String): Int {
             if (abs(a.length - b.length) > 3) return 99
             val d = IntArray(b.length + 1) { it }
             for (i in 1..a.length) {
@@ -1048,12 +1075,12 @@ class AssistantTools(private val st: LaundryState, private val today: String = A
             return d[b.length]
         }
 
-        private fun JsonObject.str(k: String): String = (this[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        private fun JsonObject.int(k: String): Int? = (this[k] as? JsonPrimitive)?.let { it.intOrNull ?: it.doubleOrNull?.toInt() ?: it.contentOrNull?.trim()?.toIntOrNull() }
-        private fun JsonObject.dbl(k: String): Double? = (this[k] as? JsonPrimitive)?.let { it.doubleOrNull ?: it.contentOrNull?.trim()?.toDoubleOrNull() }
-        private fun JsonObject.bool(k: String): Boolean? = (this[k] as? JsonPrimitive)?.let { it.booleanOrNull ?: it.contentOrNull?.lowercase()?.let { s -> s == "true" || s == "yes" } }
+        internal fun JsonObject.str(k: String): String = (this[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        internal fun JsonObject.int(k: String): Int? = (this[k] as? JsonPrimitive)?.let { it.intOrNull ?: it.doubleOrNull?.toInt() ?: it.contentOrNull?.trim()?.toIntOrNull() }
+        internal fun JsonObject.dbl(k: String): Double? = (this[k] as? JsonPrimitive)?.let { it.doubleOrNull ?: it.contentOrNull?.trim()?.toDoubleOrNull() }
+        internal fun JsonObject.bool(k: String): Boolean? = (this[k] as? JsonPrimitive)?.let { it.booleanOrNull ?: it.contentOrNull?.lowercase()?.let { s -> s == "true" || s == "yes" } }
         /** An ISO date (yyyy-MM-dd), else null. */
-        private fun JsonObject.date(k: String): String? = str(k).trim().takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) && runCatching { AppDate.parse(it) }.isSuccess }
+        internal fun JsonObject.date(k: String): String? = str(k).trim().takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) && runCatching { AppDate.parse(it) }.isSuccess }
 
         private fun obj(vararg props: Pair<String, JsonElement>, required: List<String> = emptyList()) = buildJsonObject {
             put("type", "object")
@@ -1094,6 +1121,37 @@ class AssistantTools(private val st: LaundryState, private val today: String = A
                 ),
             )
         }
+
+        /** [SCHEMA] for owners with VoiceOrders on: create_order takes whatever was said. */
+        val VOICE_SCHEMA: JsonArray by lazy { withVoiceOrder(SCHEMA) }
+        val VOICE_SCHEMA_WITH_REPLY: JsonArray by lazy { withVoiceOrder(SCHEMA_WITH_REPLY) }
+
+        private fun withVoiceOrder(all: JsonArray) = JsonArray(all.map { t ->
+            if (((t.jsonObject["function"] as JsonObject)["name"] as JsonPrimitive).content != "create_order") t else fn(
+                "create_order",
+                "Make a NEW order card from what the owner said. Call it straight away with whatever they said — a missing number, service, price or clothes is fine: the app fills it in or asks. Also call it again, with everything, to change or complete an order that isn't saved yet. Never leave out an item because it isn't on the rate card.",
+                obj(
+                    "customer_name" to s("The customer's name as the owner said it, in English letters — also when they said the number. \"\" only if no name was said"),
+                    "customer_phone" to s("Their mobile exactly as said, even if digits seem missing. Leave out if not said"),
+                    "items" to arr("Every piece of clothing said", obj(
+                        "item" to s("The item: its rate-card name if it's there, else what the owner called it, in English letters"),
+                        "qty" to i("How many pieces"),
+                        "service_id" to s("Only if the owner's own words name the service (iron / press, wash, dry clean…): its id from the rate card. Not said = leave this out, never pick one"),
+                        "price" to i("Only if the owner said a price: ₹ for ONE piece"),
+                        "total_price" to i("Instead of price, if they said one price for all these pieces together (\"4 shirt 60 total\")"),
+                        required = listOf("item", "qty"),
+                    )),
+                    "weights" to arr("Clothes by weight", obj("kg" to n("Weight in kg"), "service_id" to s("By-weight service id, only if said"), "price" to i("Only if said: ₹ per kg"), required = listOf("kg"))),
+                    "pickup" to e("Clothes come to the shop, or the shop picks up from home (default shop)", "shop", "home"),
+                    "delivery" to e("Customer collects, or the shop delivers home (default shop)", "shop", "home"),
+                    "address" to s("The customer's address, if said"),
+                    "delivery_date" to s("Ready-by date $DATE, only if the owner said one"),
+                    "express" to b("Express / urgent order"),
+                    "note" to s("Owner's note, e.g. starch the shirts"),
+                    required = listOf("customer_name"),
+                ),
+            )
+        })
 
         /** The tools, in the OpenAI / Sarvam function-calling shape. */
         val SCHEMA: JsonArray = buildJsonArray {
