@@ -354,7 +354,9 @@ class VoiceOrders(private val st: LaundryState, private val today: String = AppD
             used += svc
             if (piece) {
                 val on = item(svc, l.item)
-                val price = typed ?: l.price ?: on?.price ?: 0
+                // A price said for one service is not the price of another they tapped instead.
+                val said = l.price.takeIf { l.serviceId.isBlank() || svc.id == first[i].id }
+                val price = typed ?: said ?: on?.price ?: 0
                 val itemName = on?.name ?: nice(l.item)
                 if (on == null && price > 0) rateCard[svc.id] = withItem(rateCard[svc.id] ?: svc, ServiceItem(itemName, price))
                 val same = lines.indexOfFirst { p -> p.line.kg == 0.0 && p.line.serviceId == svc.id && p.line.itemName == itemName && p.line.price == price && price > 0 }

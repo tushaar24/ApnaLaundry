@@ -194,6 +194,16 @@ class VoiceOrdersTest {
         assertTrue(plan(st, home, OrderFix(address = "12 MG Road")).ready)
     }
 
+    @Test fun aPriceStaysWithTheServiceItWasSaidFor() {
+        val st = shop()
+        val said = ask(st, """{"customer_name":"Sunita","items":[{"item":"Dress","qty":1,"service_id":"wi","price":100}]}""")
+        assertEquals(100, plan(st, said).lines[0].line.price)
+        assertEquals(0, plan(st, said, OrderFix(serviceId = "io")).lines[0].line.price)
+        // No service said: the price is the item's, whichever service it goes to.
+        val open = ask(st, """{"customer_name":"Sunita","items":[{"item":"Dress","qty":1,"price":100}]}""")
+        assertEquals(100, plan(st, open, OrderFix(serviceId = "io")).lines[0].line.price)
+    }
+
     @Test fun contactsOfThatName() {
         val all = listOf(PhoneContact("Vikas Gupta", "9811111111"), PhoneContact("विकास", "9822222222"), PhoneContact("Akash", "9833333333"))
         assertEquals(listOf("9822222222"), VoiceOrders.contactsNamed("Vikas", all).map { it.phone })
