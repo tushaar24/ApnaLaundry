@@ -95,6 +95,11 @@ class VoiceOrdersTest {
         assertEquals(Whose.New("Rakesh", ""), plan(st, a, OrderFix(isNew = true)).whose)
         // The last 4 digits settle it.
         assertEquals("c1", ask(st, """{"customer_name":"Rakesh","customer_phone":"0001",$shirts}""").custId)
+        // Only a surname is asked; a first name is that one customer.
+        val one = shop(customers = listOf(rakeshK, sunita))
+        assertNull(ask(one, """{"customer_name":"Kumar",$shirts}""").custId)
+        assertEquals(listOf("c1"), ask(one, """{"customer_name":"Kumar",$shirts}""").choices)
+        assertEquals("c1", ask(one, """{"customer_name":"Rakesh",$shirts}""").custId)
         // A roughly heard name is asked, never taken.
         val rough = ask(st, """{"customer_name":"Sunit",$shirts}""")
         assertNull(rough.custId)
@@ -213,5 +218,31 @@ class VoiceOrdersTest {
         assertTrue(AssistantTools.VOICE_SCHEMA.toString().contains("total_price"))
         assertEquals(AssistantTools.SCHEMA.size, AssistantTools.VOICE_SCHEMA.size)
         assertNotNull(AssistantTools.VOICE_SCHEMA_WITH_REPLY)
+    }
+
+    @Test fun whatTheModelPutsInTheWrongPlace() {
+        val st = shop()
+        val iron = ask(st, """{"customer_name":"Sunita","items":[{"item":"Shirt","qty":4,"service_id":"wi"}],"note":"iron"}""")
+        assertEquals("io", iron.lines[0].serviceId); assertEquals("", iron.note)
+        val on = ask(st, """{"customer_name":"Sunita",$shirts,"note":"starch lagana, parso tak delivery by 2026-12-26"}""")
+        assertEquals("2026-12-26", on.deliveryDate); assertEquals("starch lagana", on.note)
+        val kal = ask(st, """{"customer_name":"Sunita",$shirts,"note":"kal tak chahiye"}""")
+        assertEquals("2026-12-25", kal.deliveryDate); assertEquals("", kal.note)
+        assertEquals("kalam ka daag hai", ask(st, """{"customer_name":"Sunita",$shirts,"note":"kalam ka daag hai"}""").note)
+        // 10 kg is not also a piece called Wash & Fold.
+        val kg = ask(st, """{"customer_name":"Sunita","items":[{"item":"Wash & Fold","qty":1}],"weights":[{"kg":10}]}""")
+        assertEquals(1, kg.lines.size); assertEquals(600, plan(st, kg).total)
+        val twice = ask(st, """{"customer_name":"Sunita","items":[{"item":"Shirt","qty":4,"total_price":60},{"item":"Shirt","qty":4,"service_id":"io"}]}""")
+        assertEquals(1, twice.lines.size); assertEquals("io", twice.lines[0].serviceId); assertEquals(60, plan(st, twice).total)
+        assertEquals(2, ask(st, """{"customer_name":"Sunita","items":[{"item":"Shirt","qty":4,"service_id":"wi"},{"item":"Shirt","qty":4,"service_id":"io"}]}""").lines.size)
+        assertEquals(2, ask(st, """{"customer_name":"Sunita","items":[{"item":"Saree","qty":2},{"item":"Saree","qty":2,"service_id":"io"}]}""").lines.size)
+    }
+
+    @Test fun theNumberGoesToItsOwnOrder() {
+        val turn = VoiceTurn(SpokenPhone.find("Rakesh Sharma 2 pant aur Vikas 9876543210 1 saree")).apply { numberGiven = true }
+        val tools = AssistantTools(shop(), today, turn)
+        fun made(args: String) = (tools.run("create_order", args).card as AssistantCard.VoiceOrder).ask
+        assertEquals("c2", made("""{"customer_name":"Rakesh Sharma",$shirts}""").custId)
+        assertEquals("9876543210", made("""{"customer_name":"Vikas","customer_phone":"9876543210",$shirts}""").phone)
     }
 }

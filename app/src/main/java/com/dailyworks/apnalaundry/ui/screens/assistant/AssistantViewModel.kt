@@ -175,6 +175,8 @@ class AssistantViewModel(
                     }
                     history += toolCalls(reply, rounds)
                     val says = mutableListOf<String?>() // what the app itself says about each new order
+                    val orders = reply.tool_calls.filter { it.function.name == "create_order" }
+                    turn?.numberGiven = orders.size > 1 && orders.any { GIVEN_PHONE.containsMatchIn(it.function.arguments) }
                     reply.tool_calls.forEachIndexed { i, call ->
                         tools += call.function.name
                         val sig = call.function.name + "|" + call.function.arguments
@@ -556,6 +558,7 @@ class AssistantViewModel(
         )
 
         /** Sent (once) when a reply points at a button but no tool made a card. */
+        private val GIVEN_PHONE = Regex("\"customer_phone\"\\s*:\\s*\"[^\"]*\\d")
         private const val NO_CARD_NUDGE =
             "[App] No card is on the screen — you did not call any tool, so there is no button. " +
                 "If I asked you to make a change or send something, call its tool now. " +

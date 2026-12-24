@@ -128,6 +128,8 @@ class ToolOutcome(val json: String, val card: AssistantCard? = null, val questio
 /** The owner's message for VoiceOrders: the numbers heard in it, and those its orders already took. */
 class VoiceTurn(val heard: SpokenPhone.Heard) {
     val taken = mutableSetOf<String>()
+    /** "Rakesh 2 pant, Vikas 98765… 1 saree": one order came with a number, so the others don't get it. */
+    var numberGiven = false
 }
 
 /**
@@ -355,7 +357,9 @@ class AssistantTools(
     // ---------------- writes (cards only) ----------------
 
     private fun voiceOrder(a: JsonObject, turn: VoiceTurn): ToolOutcome =
-        when (val r = VoiceOrders(st, today).read(a, turn.heard, turn.taken)) {
+        when (val r = VoiceOrders(st, today).read(
+            a, if (turn.numberGiven && a.str("customer_phone").isBlank()) SpokenPhone.find("") else turn.heard, turn.taken,
+        )) {
             is VoiceOrders.Read.Question -> ToolOutcome(
                 buildJsonObject { put("order_made", false); put("asked_the_owner", r.say) }.toString(), question = r.say,
             )

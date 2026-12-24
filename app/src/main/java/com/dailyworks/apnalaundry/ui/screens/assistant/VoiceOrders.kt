@@ -173,6 +173,19 @@ class VoiceOrders(private val st: LaundryState, private val today: String = AppD
             val kg = o.dbl("kg")?.takeIf { it > 0 && it <= 9999 } ?: continue
             lines += AskLine("", 0, kg, service(o.str("service_id"), PricingMode.WEIGHT)?.id.orEmpty(), priceIn(o))
         }
+        // "4 shirt 60 total iron" sometimes comes as two rows, one with the price and one with the service: one row.
+        for (l in lines.toList()) {
+            if (l.kg > 0 || l.serviceId.isNotBlank() || l.price == null) continue
+            val i = lines.indexOfFirst { it.serviceId.isNotBlank() && it.price == null && it.qty == l.qty && norm(it.item) == norm(l.item) }
+            if (i >= 0) { lines[i] = lines[i].copy(price = l.price); lines.removeAt(lines.indexOf(l)) }
+        }
+        // "10 kilo dhulai" also comes as one piece called Wash & Fold: a service is not a garment.
+        val real = lines.filter { l -> l.kg > 0 || st.services.none { norm(it.name) == norm(l.item) } }
+        if (real.isNotEmpty()) { lines.clear(); lines += real }
+        val tidy = tidy(a.str("note").trim().take(500))
+        if (tidy.service != null && lines.filter { it.kg <= 0 }.map { it.serviceId }.distinct().size == 1) {
+            lines.replaceAll { if (it.kg > 0) it else it.copy(serviceId = tidy.service.id) }
+        }
         val pickup = if (a.str("pickup") == "home") Route.HOME else Route.SHOP
         if (lines.isEmpty() && pickup != Route.HOME) {
             val who = st.customers.firstOrNull { it.id == custId }?.name ?: name
@@ -186,8 +199,8 @@ class VoiceOrders(private val st: LaundryState, private val today: String = AppD
                 name = name, custId = custId, choices = choices.map { it.id }, phone = phone,
                 address = a.str("address").trim().take(300), pickup = pickup,
                 delivery = if (a.str("delivery") == "home") Route.HOME else Route.SHOP,
-                lines = lines, deliveryDate = a.date("delivery_date")?.takeIf { it >= today },
-                express = a.bool("express") == true, note = a.str("note").trim().take(500),
+                lines = lines, deliveryDate = (a.date("delivery_date") ?: tidy.day)?.takeIf { it >= today },
+                express = a.bool("express") == true, note = tidy.note,
             ),
         )
     }
@@ -224,13 +237,13 @@ class VoiceOrders(private val st: LaundryState, private val today: String = AppD
         val q = words(name)
         if (q.isEmpty()) return People(null, emptyList())
         val qKeys = q.map { SoundText.key(it) }
-        // 3 = the same full name, 2 = said a part of it, 1 = only sounds close.
+        // 3 = the same full name, 2 = the first name (and more), 1 = only the surname, or only sounds close.
         fun score(c: Customer): Int {
             val n = words(c.name).ifEmpty { return 0 }
             val nKeys = n.map { SoundText.key(it) }
             return when {
                 nKeys.joinToString("") == qKeys.joinToString("") -> 3
-                nKeys.containsAll(qKeys) -> 2
+                nKeys.containsAll(qKeys) -> if (nKeys[0] in qKeys) 2 else 1
                 q.all { a -> n.any { b -> SoundText.same(a, b) || (a.length >= 3 && b.startsWith(a, ignoreCase = true)) } } -> 1
                 n.size < q.size && n.all { b -> q.any { a -> SoundText.same(a, b) } } -> 1
                 else -> 0
@@ -265,9 +278,29 @@ class VoiceOrders(private val st: LaundryState, private val today: String = AppD
     private fun service(said: String, mode: PricingMode): Service? {
         if (said.isBlank()) return null
         val all = st.services.filter { it.mode == mode }
+        // "iron" / "press" alone is not Wash & Iron.
+        if (IRON.matches(said.trim())) return all.firstOrNull { it.id == said }
+            ?: all.filter { IRONS.containsMatchIn(it.name) && !WASHES.containsMatchIn(it.name) }.singleOrNull()
         return all.firstOrNull { it.id == said } ?: all.firstOrNull { norm(it.name) == norm(said) }
             ?: all.filter { norm(said).length >= 3 && norm(it.name).contains(norm(said)) }.singleOrNull()
             ?: all.filter { SoundText.same(it.name, said) }.singleOrNull()
+    }
+
+    private class Tidy(val note: String, val service: Service?, val day: String?)
+
+    /** The model often writes the service or the day in the note. */
+    private fun tidy(note: String): Tidy {
+        var day: String? = null
+        var n = note
+        while (true) {
+            val m = WHEN.find(n) ?: break
+            val w = m.groupValues[1].lowercase()
+            day = day ?: DAYS[w]?.let { AppDate.add(today, it) } ?: w.takeIf { runCatching { AppDate.parse(it) }.isSuccess }
+            n = n.removeRange(m.range)
+        }
+        n = n.trimStart(' ', ',', ';', '.').trimEnd(' ', ',', ';')
+        val service = service(n, PricingMode.PIECE)
+        return Tidy(if (service != null) "" else n, service, day)
     }
 
     fun item(s: Service, said: String): ServiceItem? {
@@ -400,6 +433,14 @@ class VoiceOrders(private val st: LaundryState, private val today: String = AppD
     }
 
     companion object {
+        private val IRON = Regex("(only |steam )?(iron|ironing|press|istri|istiri|istry|प्रेस|इस्त्री)( only| karna| karo)?[.!]?", RegexOption.IGNORE_CASE)
+        private val IRONS = Regex("iron|press|istri", RegexOption.IGNORE_CASE)
+        private val WASHES = Regex("wash|clean", RegexOption.IGNORE_CASE)
+        private val WHEN = Regex(
+            "(?:^|[\\s,;]+)(?:(?:delivery\\s+)?by\\s+)?(today|aaj|आज|tomorrow|kal|कल|parson|parso|परसों|\\d{4}-\\d{2}-\\d{2})" +
+                "(?=$|[\\s,.;])(?:\\s+(?:tak|तक|ko|को|chahiye|चाहिए|delivery))*", RegexOption.IGNORE_CASE,
+        )
+        private val DAYS = mapOf("today" to 0, "aaj" to 0, "आज" to 0, "tomorrow" to 1, "kal" to 1, "कल" to 1, "parson" to 2, "parso" to 2, "परसों" to 2)
         private const val MAX_CHOICES = 6
         const val NEW_PIECE = "new_piece"
         const val NEW_WEIGHT = "new_weight"
