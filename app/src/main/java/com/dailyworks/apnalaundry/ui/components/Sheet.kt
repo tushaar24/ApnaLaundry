@@ -156,7 +156,9 @@ private fun CountBox(qty: Int, label: String, onType: (Int) -> Unit, onTyping: (
         value = text,
         onValueChange = { new ->
             val clean = CountInput.clean(new.text) ?: return@BasicTextField
-            typed = new.copy(text = clean)
+            // A second tap only moves the cursor: select the whole number again, or 300 typed before a 1 is 3001.
+            val tapped = new.text == text.text && new.selection.collapsed && new.selection != text.selection
+            typed = if (tapped) new.copy(selection = TextRange(0, clean.length)) else new.copy(text = clean)
             val n = CountInput.count(clean)
             if (n != qty) onType(n)
         },
