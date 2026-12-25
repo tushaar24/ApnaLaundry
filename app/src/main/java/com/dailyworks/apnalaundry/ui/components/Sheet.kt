@@ -7,7 +7,6 @@ import android.content.res.Configuration
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +37,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import com.dailyworks.apnalaundry.domain.CountInput
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.ui.theme.Tokens
 
@@ -104,18 +122,65 @@ fun AppBottomSheet(
     }
 }
 
+/** − [ 12 ] +: tap for a few, or tap the number and type it (Suresh, S N Laundry: 100 to 300 pieces at a time). */
 @Composable
 fun Stepper(
     qty: Int,
+    /** What is being counted, read out by screen readers for the number box. */
+    label: String,
     onDec: () -> Unit,
     onInc: () -> Unit,
+    onType: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onTyping: (Boolean) -> Unit = {},
 ) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StepButton(Icons.Filled.Remove, tr("Decrease"), bg = Tokens.NeutralFill, fg = Tokens.InkSecondary, enabled = qty > 0, onClick = onDec)
-        Text(qty.toString(), style = fig(16, FontWeight.Bold), textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(min = 20.dp))
+        CountBox(qty, label, onType, onTyping)
         StepButton(Icons.Filled.Add, tr("Increase"), bg = if (qty > 0) Tokens.Blue else Tokens.BlueLight, fg = if (qty > 0) Tokens.OnDark else Tokens.Blue, enabled = true, onClick = onInc)
     }
+}
+
+@Composable
+private fun CountBox(qty: Int, label: String, onType: (Int) -> Unit, onTyping: (Boolean) -> Unit) {
+    val focus = LocalFocusManager.current
+    var typed by remember { mutableStateOf(TextFieldValue(CountInput.show(qty))) }
+    var focused by remember { mutableStateOf(false) }
+    // − and + change the count from outside the box: show that, with the cursor after it.
+    val text = if (CountInput.count(typed.text) == qty) typed
+    else CountInput.show(qty).let { TextFieldValue(it, TextRange(it.length)) }
+    // The old number is selected on the way in, so typing replaces it ("1" then "150" is 150, not 1150).
+    LaunchedEffect(focused) { if (focused) typed = text.copy(selection = TextRange(0, text.text.length)) }
+    val style = fig(16, FontWeight.Bold)
+    BasicTextField(
+        value = text,
+        onValueChange = { new ->
+            val clean = CountInput.clean(new.text) ?: return@BasicTextField
+            // A second tap only moves the cursor: select the whole number again, or 300 typed before a 1 is 3001.
+            val tapped = new.text == text.text && new.selection.collapsed && new.selection != text.selection
+            typed = if (tapped) new.copy(selection = TextRange(0, clean.length)) else new.copy(text = clean)
+            val n = CountInput.count(clean)
+            if (n != qty) onType(n)
+        },
+        singleLine = true,
+        textStyle = style.copy(textAlign = TextAlign.Center),
+        cursorBrush = SolidColor(Tokens.Blue),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        modifier = Modifier
+            .size(width = 48.dp, height = 44.dp)
+            .semantics { contentDescription = label }
+            .onFocusChanged { if (it.isFocused != focused) { focused = it.isFocused; onTyping(it.isFocused) } }
+            .rounded(12.dp)
+            .background(Tokens.Card)
+            .border(1.5.dp, if (focused) Tokens.Blue else Tokens.FieldBorder, RoundedCornerShape(12.dp)),
+        decorationBox = { inner ->
+            Box(contentAlignment = Alignment.Center) {
+                if (text.text.isEmpty()) Text("0", style = style.copy(color = Tokens.Muted), maxLines = 1)
+                inner()
+            }
+        },
+    )
 }
 
 @Composable
