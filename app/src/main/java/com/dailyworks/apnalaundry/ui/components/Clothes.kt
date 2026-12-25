@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -75,12 +76,16 @@ class ClothesState(services: List<Service>) {
         qty[svc] = m
     }
 
+    /** The count typed in the box between − and + (tapping + 300 times is no way to bill a hotel). */
+    fun setQty(svc: String, item: String, n: Int) = bump(svc, item, n - qtyOf(svc, item))
+
     fun bagCount(svc: String): Int = bag[svc]?.values?.sum() ?: 0
     fun bumpBag(svc: String, cloth: String, d: Int) {
         val m = (bag[svc] ?: emptyMap()).toMutableMap() // keeps the order clothes were added
         m[cloth] = max(0, (m[cloth] ?: 0) + d)
         bag[svc] = m
     }
+    fun setBag(svc: String, cloth: String, n: Int) = bumpBag(svc, cloth, n - (bag[svc]?.get(cloth) ?: 0))
 
     fun setWeight(svc: String, v: String) { weight[svc] = v }
     fun setPcs(svc: String, v: String) { pcs[svc] = v }
@@ -211,7 +216,9 @@ fun ClothesEditor(
             // A long list (dry cleaning: 40+ clothes) gets a search box (Vishal's report, 14 Dec 2026).
             // Clothes already on this order stay listed while searching, so a count is never hidden.
             var itemQuery by rememberSaveable(cur.id) { mutableStateOf("") }
-            val shown = ItemSearch.filter(priced, itemQuery, { it.name }) { state.qtyOf(cur.id, it.name) > 0 }
+            // The cloth whose count is being typed stays too: its box is empty for a moment (0) while it is rewritten.
+            var typing by remember(cur.id) { mutableStateOf<String?>(null) }
+            val shown = ItemSearch.filter(priced, itemQuery, { it.name }) { state.qtyOf(cur.id, it.name) > 0 || it.name == typing }
             Column {
                 if (priced.size > ItemSearch.SHOW_FROM) {
                     FieldBox(
@@ -234,16 +241,19 @@ fun ClothesEditor(
                     }
                 }
                 shown.forEach { item ->
-                    val base = item.price ?: 0
-                    val c = state.qtyOf(cur.id, item.name)
-                    ItemRow(
-                        name = item.name, base = base, qty = c,
-                        editablePrice = editablePrice,
-                        priceText = state.priceText(cur.id, item.name) ?: base.toString(),
-                        onPrice = { state.setPrice(cur.id, item.name, it.filter { ch -> ch.isDigit() }.take(5)) },
-                        onDec = { state.bump(cur.id, item.name, -1) },
-                        onInc = { state.bump(cur.id, item.name, 1) },
-                    )
+                    // Keyed, so a count being typed stays with its cloth when the list gets shorter or longer.
+                    key(cur.id, item.name) {
+                        ItemRow(
+                            name = item.name, base = item.price ?: 0, qty = state.qtyOf(cur.id, item.name),
+                            editablePrice = editablePrice,
+                            priceText = state.priceText(cur.id, item.name) ?: (item.price ?: 0).toString(),
+                            onPrice = { state.setPrice(cur.id, item.name, it.filter { ch -> ch.isDigit() }.take(5)) },
+                            onDec = { state.bump(cur.id, item.name, -1) },
+                            onInc = { state.bump(cur.id, item.name, 1) },
+                            onQty = { state.setQty(cur.id, item.name, it) },
+                            onQtyFocus = { on -> if (on) typing = item.name else if (typing == item.name) typing = null },
+                        )
+                    }
                 }
                 if (addItem != null) AddItemRow(cur, simple = simpleAdd) { name, price -> addItem(cur, name, price) }
             }
@@ -332,9 +342,15 @@ private fun BagClothes(svc: Service, state: ClothesState, names: List<String>) {
             Text(tr("Count only, no price"), style = fig(12, color = Tokens.Muted), textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 120.dp))
         }
         inBag.forEach { (name, n) ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, style = fig(16, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                Stepper(qty = n, onDec = { state.bumpBag(svc.id, name, -1) }, onInc = { state.bumpBag(svc.id, name, 1) })
+            key(name) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, style = fig(16, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    Stepper(
+                        qty = n, label = name,
+                        onDec = { state.bumpBag(svc.id, name, -1) }, onInc = { state.bumpBag(svc.id, name, 1) },
+                        onType = { state.setBag(svc.id, name, it) },
+                    )
+                }
             }
         }
         val left = names.filter { n -> inBag.keys.none { it.equals(n, ignoreCase = true) } }
@@ -393,6 +409,7 @@ fun ServiceTile(
 private fun ItemRow(
     name: String, base: Int, qty: Int, editablePrice: Boolean, priceText: String,
     onPrice: (String) -> Unit, onDec: () -> Unit, onInc: () -> Unit,
+    onQty: (Int) -> Unit, onQtyFocus: (Boolean) -> Unit,
 ) {
     val changed = editablePrice && priceText.toIntOrNull() != base && priceText.isNotBlank()
     val line = Tokens.Divider
@@ -418,7 +435,7 @@ private fun ItemRow(
                 Text("₹$base", style = fig(14, FontWeight.SemiBold, Tokens.Muted))
             }
         }
-        Stepper(qty = qty, onDec = onDec, onInc = onInc)
+        Stepper(qty = qty, label = name, onDec = onDec, onInc = onInc, onType = onQty, onTyping = onQtyFocus)
     }
 }
 
