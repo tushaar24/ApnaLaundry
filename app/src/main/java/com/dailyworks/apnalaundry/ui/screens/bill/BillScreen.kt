@@ -39,6 +39,7 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.AppDate
 import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.core.tr
+import com.dailyworks.apnalaundry.domain.BillReceipt
 import com.dailyworks.apnalaundry.domain.Gst
 import com.dailyworks.apnalaundry.domain.LaundryMath
 import com.dailyworks.apnalaundry.domain.OrderStatus
@@ -76,6 +77,7 @@ fun BillScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: Int, fro
     val c = Selectors.customer(state, o.custId)
     val gst = LaundryMath.gstOf(o)
     val amt = gst.total
+    val clothes = BillReceipt.piecesOf(o) // the same count as "Total pieces" on the customer's bill
     val fullyPaid = o.pre >= amt && amt > 0
     val due = amt - o.pre // still to collect before delivery
     val open = LaundryMath.isOpen(o)
@@ -142,6 +144,7 @@ fun BillScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: Int, fro
                         if (o.discount > 0) BillRow(tr("Discount"), "− ${Money.rupees(o.discount)}", Tokens.OrangeText)
                         if (gst.on && gst.mode == Gst.EXCL) BillRow(Gst.rowLabel(gst, markRounded = true), Gst.rowValue(gst))
                         Divider()
+                        if (clothes.isNotEmpty()) BillRow(tr("Total clothes"), clothes)
                         BillRow(tr("Total"), Money.rupees(amt), bold = true)
                         if (gst.on && gst.mode == Gst.INCL) Text(Gst.inclusiveLine(gst), style = fig(12, color = Tokens.Muted))
                         Text(
