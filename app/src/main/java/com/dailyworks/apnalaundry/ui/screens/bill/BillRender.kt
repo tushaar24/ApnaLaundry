@@ -606,7 +606,8 @@ object BillRender {
     /**
      * The combined bill: same header and footer as a single bill; in between
      * "COMBINED BILL" + bill date, the period, "Bill to", one row per order
-     * (oldest first, optionally with its items), then Total of N orders →
+     * (oldest first, optionally with its items), then the GST of all of them
+     * (taxable value, CGST, SGST), Total of N orders →
      * Already paid → To pay, and a pay QR or a "Fully paid" strip.
      */
     private fun layoutCombined(context: Context, canvas: Canvas, r: CombinedReceipt, logo: Bitmap?, draw: Boolean, minH: Float): Float =
@@ -680,7 +681,8 @@ object BillRender {
             cy += 12
             rule(cy)
 
-            // 5. totals
+            // 5. totals — what the total is made of when there is GST, then the total
+            r.gst.forEach { totalRow(it.label, it.value) }
             totalRow(r.totalLabel, r.total)
             if (r.paid.isNotEmpty()) totalRow("Already paid", "− ${r.paid}", GREEN)
             cy += 12

@@ -143,6 +143,31 @@ object CombinedBill {
         if (o.express && o.exAmt > 0) add(BillReceipt.Row("Express", "+ ${Money.rupees(o.exAmt)}"))
         if (o.fee > 0) add(BillReceipt.Row("Pickup / delivery", "+ ${Money.rupees(o.fee)}"))
         if (o.discount > 0) add(BillReceipt.Row("Discount", "− ${Money.rupees(o.discount)}", discount = true))
+        // GST added on top, in whole rupees like the order's amount (the paise are in [gstRows]).
+        val gst = LaundryMath.gstOf(o)
+        if (gst.total > gst.base) add(BillReceipt.Row("GST ${Gst.fmtPct(gst.pct)}%", "+ ${Money.rupees(gst.total - gst.base)}"))
+    }
+
+    /**
+     * The GST of all the orders together, above the total: taxable value, CGST, SGST — for a
+     * customer who claims it back. Each order's tax is worked out on its own ([Gst.calc]) and
+     * then added up, so the rows make the total to the paisa. Empty when no order has GST.
+     * Port twin: gstRows in the backend's laundry-combined-bill.js.
+     */
+    fun gstRows(picked: List<Order>): List<BillReceipt.Row> {
+        val (taxed, plain) = picked.map { LaundryMath.gstOf(it) }.partition { it.on }
+        if (taxed.isEmpty()) return emptyList()
+        // One rate on every order: it is named, "CGST @9%". Different rates: only the sums.
+        val at = taxed.map { it.pct }.distinct().singleOrNull()?.let { " @${Gst.halfRate(it)}%" } ?: ""
+        val withoutGst = plain.sumOf { it.total * 100L }
+        val roundOff = taxed.sumOf { it.roundOffPaise }
+        return buildList {
+            add(BillReceipt.Row("Taxable value", Money.paise(taxed.sumOf { it.taxablePaise })))
+            add(BillReceipt.Row("CGST$at", "+ ${Money.paise(taxed.sumOf { it.cgstPaise })}"))
+            add(BillReceipt.Row("SGST$at", "+ ${Money.paise(taxed.sumOf { it.sgstPaise })}"))
+            if (withoutGst > 0) add(BillReceipt.Row("Orders without GST", "+ ${Money.paise(withoutGst)}"))
+            if (roundOff != 0L) add(BillReceipt.Row("Round off", (if (roundOff < 0) "− " else "+ ") + Money.paise(roundOff)))
+        }
     }
 
     /**
@@ -183,6 +208,7 @@ object CombinedBill {
             customerAddress = BillReceipt.customerAddress(shop, c.address),
             rows = rows,
             orders = picked.size,
+            gst = gstRows(picked),
             totalLabel = "Total of ${Selectors.countNoun(picked.size, "order")}",
             total = Money.rupees(t.total),
             paid = if (t.paid > 0) Money.rupees(t.paid) else "",
@@ -217,6 +243,7 @@ data class CombinedReceipt(
     val customerAddress: String = "", // only when the shop prints it and the customer has one
     val rows: List<Row>, // oldest pickup first
     val orders: Int,
+    val gst: List<BillReceipt.Row>, // taxable value, CGST, SGST, round off (empty = no GST on any order)
     val totalLabel: String, // "Total of 3 orders"
     val total: String,
     val paid: String, // "" when nothing was paid
