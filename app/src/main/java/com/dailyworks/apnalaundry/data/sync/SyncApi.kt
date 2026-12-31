@@ -164,6 +164,34 @@ class SyncApi(
         return body.from until body.to
     }
 
+    /** The bill number of an order being saved, never one another phone got (POST /ids/bill-number). */
+    suspend fun billNumber(ask: BillNumberRequest, shop: String = MAIN_SHOP): BillNumberResponse {
+        val res = authed(shop) { token ->
+            client.post("$base/ids/bill-number") {
+                contentType(ContentType.Application.Json)
+                bearerAuth(token)
+                shop(shop)
+                setBody(ask)
+            }
+        }
+        if (res.status.value !in 200..299) throw SyncHttpException(res.status.value)
+        return res.body()
+    }
+
+    /** This phone makes bills in [shop]: its letter for bills without internet, if it isn't the only one. */
+    suspend fun billPhone(device: String, shop: String = MAIN_SHOP): BillPhoneResponse {
+        val res = authed(shop) { token ->
+            client.post("$base/ids/bill-phone") {
+                contentType(ContentType.Application.Json)
+                bearerAuth(token)
+                shop(shop)
+                setBody(BillPhoneRequest(device))
+            }
+        }
+        if (res.status.value !in 200..299) throw SyncHttpException(res.status.value)
+        return res.body()
+    }
+
     /** Where this phone works as staff (GET /me/contexts), with each one's token. */
     suspend fun contexts(shop: String = MAIN_SHOP): ContextsResponse {
         val res = authed(shop) { token -> client.get("$base/me/contexts") { bearerAuth(token) } }

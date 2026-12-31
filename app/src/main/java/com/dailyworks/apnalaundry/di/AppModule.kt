@@ -46,7 +46,8 @@ val appModule = module {
     single { LaundryRepository(get(), get()) }
     single { LogoStore(androidContext(), get(), get()) }
     single { ShopsRepository(get(), get(), get()) }
-    single { SyncManager(get(), get(), get(), get(), get()) }
+    single { com.dailyworks.apnalaundry.data.sync.BillNumbers(get(), get(), get(), get(), get()) }
+    single { SyncManager(get(), get(), get(), get(), get(), get()) }
     single { SyncScheduler(get()) }
     single { FirebasePhoneAuth() }
     single { TourVoice(androidContext(), get()) }
@@ -62,7 +63,7 @@ val appModule = module {
     factory { VoiceRecorder(androidContext()) }
     single { AuthRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
-    viewModel { ShopViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { ShopViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { AuthViewModel(get()) }
     viewModel { PaywallViewModel(get(), get(), get()) }
     viewModel { com.dailyworks.apnalaundry.ui.screens.leads.LeadsViewModel(get(), get()) }

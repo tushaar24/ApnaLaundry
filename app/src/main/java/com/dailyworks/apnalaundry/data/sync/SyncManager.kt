@@ -32,6 +32,7 @@ class SyncManager(
     private val api: SyncApi,
     private val repo: LaundryRepository,
     private val idPool: IdPool? = null,
+    private val billNumbers: BillNumbers? = null,
 ) {
     sealed interface Result {
         data object Success : Result
@@ -59,6 +60,7 @@ class SyncManager(
     private suspend fun topUpIds(shop: String) {
         val s = shops.db(shop).shopDao().get() ?: return
         idPool?.topUp(shop, s.nextOrder, s.nextCust)
+        billNumbers?.checkIn(shop)
     }
 
     /**

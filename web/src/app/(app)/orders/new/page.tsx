@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import * as AppDate from "@/core/appdate";
 import { rupees } from "@/core/money";
@@ -14,6 +14,7 @@ import { expressAuto } from "@/domain/laundryMath";
 import type { Route } from "@/domain/models";
 import * as Sel from "@/domain/selectors";
 import * as Repo from "@/data/repository";
+import { syncApi } from "@/data/syncApi";
 import { useAppStore, useLaundryState } from "@/data/store";
 import { Analytics } from "@/analytics/events";
 import {
@@ -230,8 +231,16 @@ function NewOrderScreen() {
         ? `Set automatically: ${basis.name} is ready ${tatText(basis.readyInDays ?? 0)}.`
         : "Optional. Set “Ready in” on a service in Rates and this date fills itself.";
 
-  function save() {
-    if (!ready || !cust) return;
+  const saving = useRef(false);
+  async function save() {
+    if (!ready || !cust || saving.current) return;
+    saving.current = true;
+    let serialNo = serialText;
+    if (editId == null) {
+      const mine = useAppStore.getState().rows.orders.filter((o) => o.dirty && !o.deleted).map((o) => ({ serialNo: Sel.orderNo(o), createdOn: o.createdOn }));
+      const given = await syncApi.billNumber({ custId: cust.id, createdOn: AppDate.today(), typed: serialTouched ? serialText.trim() : "", suggest: suggestedSerial, mine });
+      if (given) serialNo = given;
+    }
     const result = Repo.saveOrder({
       editId,
       custId: cust.id,
@@ -254,7 +263,7 @@ function NewOrderScreen() {
       lines: clothes.lines(services),
       quickAmount: showQuickBox ? parseInt(quickAmt, 10) || 0 : 0,
       quickPieces: showQuickBox ? parseInt(quickPcs, 10) || 0 : 0,
-      serialNo: serialText,
+      serialNo,
       note,
       khataOnBill,
     });

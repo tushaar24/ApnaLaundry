@@ -26,6 +26,7 @@ import com.dailyworks.apnalaundry.ui.tour.TourStage
 import com.dailyworks.apnalaundry.ui.tour.TourStep
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +53,7 @@ class ShopViewModel(
     private val api: SyncApi,
     private val shopDir: ShopDirectory,
     private val shopsRepo: ShopsRepository,
+    private val billNumbers: com.dailyworks.apnalaundry.data.sync.BillNumbers,
 ) : ViewModel() {
 
     private val empty = LaundryState(
@@ -496,22 +498,29 @@ class ShopViewModel(
         gstOn: Boolean = false, gstPct: Double = 0.0, gstMode: String = "excl",
         note: String = "",
         khataOnBill: Boolean? = null, // null = keep the order's (edit) / on (new)
+        serialAuto: Boolean = false, // a new order whose number nobody typed: given at the save (BillNumbers)
+        onFailed: () -> Unit = {},
         onDone: (LaundryRepository.SaveOrderResult) -> Unit,
     ) = viewModelScope.launch {
         invalidateUndo()
         val res = runCatching {
+            val serial = if (editId == null) billNumbers.take(custId, if (serialAuto) null else serialNo) else serialNo
             repo.saveOrder(
                 editId, custId, pickup, delivery, pickupDate, pickupTime24, deliveryDate, deliveryTime24, ddAuto,
-                fee, express, exAmt, discount, lines, quickAmount, quickPieces, serialNo = serialNo,
+                fee, express, exAmt, discount, lines, quickAmount, quickPieces, serialNo = serial,
                 exPct = exPct, discPct = discPct, gstOn = gstOn, gstPct = gstPct, gstMode = gstMode, note = note,
                 khataOnBill = khataOnBill,
             )
-        }.getOrElse { if (it is NullPointerException) { publish(CmdResult(tr("Still loading the shop — try again in a moment"))); return@launch } else throw it }
+        }.getOrElse { if (it is NullPointerException) { publish(CmdResult(tr("Still loading the shop — try again in a moment"))); onFailed(); return@launch } else throw it }
         res.toast?.let { publish(CmdResult(it, res.undo)) }
         if (!res.edited) _orderCreated.value = res.orderId
         sync.requestSync()
         onDone(res)
     }
+
+    /** What New order's number goes on from in the shop on screen (BillNumbers). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val billSeries: Flow<com.dailyworks.apnalaundry.data.sync.BillSeries> = shopDir.activeId.flatMapLatest { prefs.billSeriesFlow(it) }
 
     /** A new order just saved (New order or Ask): AppRoot shows "Order created!" + the chime. */
     private val _orderCreated = MutableStateFlow<Int?>(null)

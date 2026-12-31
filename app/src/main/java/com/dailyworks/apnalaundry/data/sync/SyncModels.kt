@@ -162,6 +162,14 @@ data class SyncChanges(
 )
 @Serializable data class ContextsResponse(val success: Boolean = false, val contexts: List<StaffContextWire> = emptyList(), val hasOwnShop: Boolean = true)
 @Serializable data class ReserveRequest(val kind: String, val count: Int, val floor: Int)
+@Serializable data class BillNo(val serialNo: String, val createdOn: String)
+/** The number the owner began a series with, on [createdOn]; [at] = when (epoch ms): the later one counts. */
+@Serializable data class BillStart(val serialNo: String, val createdOn: String, val at: Long)
+/** [typed] = the owner's own number ("" = give one); [suggest] = what this phone would give; [mine] = its orders not sent yet; [start] = a series begun here. */
+@Serializable data class BillNumberRequest(val custId: String, val createdOn: String, val typed: String, val suggest: String, val mine: List<BillNo>, val start: BillStart?)
+@Serializable data class BillNumberResponse(val success: Boolean = false, val serialNo: String = "", val letters: List<String> = emptyList(), val start: BillStart? = null)
+@Serializable data class BillPhoneRequest(val device: String)
+@Serializable data class BillPhoneResponse(val success: Boolean = false, val letter: String? = null, val letters: List<String> = emptyList(), val start: BillStart? = null)
 @Serializable data class ReserveResponse(val success: Boolean = false, val from: Int = 0, val to: Int = 0)
 
 private val lenient = Json { ignoreUnknownKeys = true; coerceInputValues = true }
