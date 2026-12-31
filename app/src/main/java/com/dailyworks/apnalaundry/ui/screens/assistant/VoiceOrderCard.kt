@@ -292,6 +292,8 @@ private fun Option(title: String, detail: String, selected: Boolean, onClick: ()
 /** New prices onto the rate card, the new customer, then the order — worked out again from the shop as it is now. */
 private suspend fun saveVoiceOrder(card: AssistantCard.VoiceOrder, vm: AssistantViewModel, shopVm: ShopViewModel) {
     if (!vm.orderAllowed()) { vm.draft(card.key, AssistantViewModel.Draft.NeedsPlan); return }
+    // The look above takes a moment: a second tap in it must not make the order twice.
+    when (vm.drafts.value[card.key]) { AssistantViewModel.Draft.Saving, is AssistantViewModel.Draft.Saved -> return; else -> Unit }
     val st = shopVm.state.value
     val ask = card.ask
     val plan = VoiceOrders(st).plan(ask, vm.fixes.value[card.key] ?: OrderFix())
@@ -303,10 +305,10 @@ private suspend fun saveVoiceOrder(card: AssistantCard.VoiceOrder, vm: Assistant
             editId = null, custId = custId, pickup = ask.pickup, delivery = ask.delivery,
             pickupDate = AppDate.TODAY, pickupTime24 = "", deliveryDate = plan.deliveryDate, deliveryTime24 = "",
             ddAuto = plan.ddAuto, fee = 0, express = ask.express, exAmt = plan.exAmt, discount = 0,
-            lines = plan.lines.map { it.line }, quickAmount = 0, quickPieces = 0, serialNo = Selectors.nextSerial(st),
+            lines = plan.lines.map { it.line }, quickAmount = 0, quickPieces = 0, serialAuto = true,
             exPct = plan.exPct, discPct = 0,
             gstOn = st.shop.gstOn, gstPct = st.shop.gstPct, gstMode = st.shop.gstMode,
-            note = ask.note,
+            note = ask.note, onFailed = { vm.dropDraft(card.key) },
         ) { res -> vm.orderSaved(card.key, res.orderId, name, plan.total) }
     }
     when (val w = plan.whose) {
