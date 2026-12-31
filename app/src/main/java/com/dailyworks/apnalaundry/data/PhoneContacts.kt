@@ -1,8 +1,11 @@
 package com.dailyworks.apnalaundry.data
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -47,6 +50,11 @@ object PhoneContacts {
         }
         out.values.toList()
     }
+
+    /** [load] when contacts are already allowed, else none (never asks). */
+    suspend fun loadIfAllowed(context: Context): List<PhoneContact> =
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) emptyList()
+        else runCatching { load(context) }.getOrDefault(emptyList())
 
     /**
      * Whether a 10-digit number is saved in the phone's contacts (needs READ_CONTACTS;

@@ -351,6 +351,7 @@ Sarvam AI through `/api/laundry/assistant`. It is shown only where the server's 
 | `Assistant Failed` | `reason` (`network`\|`server`\|`limit`\|`off`\|`login`) | no reply (the owner sees why) |
 | `Assistant Voice` | `seconds`, `ok`, `reason` (`short`\|`empty`\|`mic`\|`network`\|`server`\|`limit`\|`off`) | a voice note was stopped and turned (or not) into words |
 | `Assistant Card Shown` | `card` (`new_order`\|`send_bill`\|`status_update`\|`reminder`\|`whatsapp_message`\|`mark_order`) | a reply put a card to tap |
+| `Assistant Order Drafted` | `customer` (`saved`\|`choose` = several match, the owner taps one\|`new`), `number` (new only: `said`\|`contacts` = found in the phone's contacts\|`partial`\|`missing`), `new_items` (not on the rate card), `service_guessed` | the new order card that fills in what's missing was shown (1.0.27+, only owners in `LAUNDRY_VOICE_ORDERS_PHONES`; `Assistant Card Shown` `new_order` is sent too) |
 | `Assistant Card Used` | `card` | its button was tapped: order saved, WhatsApp opened, status changed, payment recorded… |
 | `Assistant Nudged` | — | a reply said to tap a button but no tool made a card; it was sent back once to act (or just answer) |
 

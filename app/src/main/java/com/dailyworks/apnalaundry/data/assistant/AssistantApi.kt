@@ -14,12 +14,18 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
-data class AssistantConfig(val success: Boolean = false, val enabled: Boolean = false)
+data class AssistantConfig(
+    val success: Boolean = false,
+    val enabled: Boolean = false,
+    /** The order card that fills in what's missing (VoiceOrders) is on for this owner; an older server: off. */
+    val voiceOrders: Boolean = false,
+)
 
 @Serializable
 data class ToolCallFn(val name: String = "", val arguments: String = "{}")
@@ -77,12 +83,15 @@ class AssistantApi(
 
     /** Is the assistant on for this shop? Saved, so Home decides without the network. */
     suspend fun refreshEnabled() {
-        val on = runCatching {
+        val config = runCatching {
             val res = authed { t -> client.get("$base/config") { bearerAuth(t) } }
-            res.status.value in 200..299 && res.body<AssistantConfig>().enabled
+            if (res.status.value in 200..299) res.body<AssistantConfig>() else AssistantConfig()
         }.getOrNull() ?: return // offline: keep what was saved
-        prefs.setAssistantOn(on)
+        prefs.setAssistantOn(config.enabled)
+        prefs.setVoiceOrders(config.enabled && config.voiceOrders)
     }
+
+    val voiceOrders: Flow<Boolean> = prefs.voiceOrders
 
     /** One round of the conversation: the reply text, or the tools it wants run. */
     suspend fun chat(messages: List<JsonObject>, tools: JsonArray, mustUseTool: Boolean = false): AssistantMessage {

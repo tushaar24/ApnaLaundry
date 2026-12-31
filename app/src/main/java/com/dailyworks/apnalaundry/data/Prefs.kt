@@ -47,6 +47,7 @@ class Prefs(private val context: Context) {
     private val SHOP_DOWNLOAD_PENDING = booleanPreferencesKey("shop_download_pending")
     // The assistant ("Ask" on Home) is on for this shop, as the server last said; unset = off.
     private val ASSISTANT_ON = booleanPreferencesKey("assistant_on")
+    private val VOICE_ORDERS = booleanPreferencesKey("voice_orders")
     // Ask reads its answers out loud (phone's text-to-speech); unset = on.
     private val ASSISTANT_SPEAK = booleanPreferencesKey("assistant_speak")
     // The demo video link from the server (AppConfigRepository); unset = the built-in one. Kept on logout.
@@ -106,6 +107,8 @@ class Prefs(private val context: Context) {
     val shopDownloadPending: Flow<Boolean> = context.dataStore.data.map { it[SHOP_DOWNLOAD_PENDING] == true }
     suspend fun setShopDownloadPending(v: Boolean) { context.dataStore.edit { it[SHOP_DOWNLOAD_PENDING] = v } }
     val assistantOn: Flow<Boolean> = context.dataStore.data.map { it[ASSISTANT_ON] ?: false }
+    /** Ask's new order card (VoiceOrders): only for the owners the server lists. */
+    val voiceOrders: Flow<Boolean> = context.dataStore.data.map { it[VOICE_ORDERS] ?: false }
     val assistantSpeak: Flow<Boolean> = context.dataStore.data.map { it[ASSISTANT_SPEAK] ?: true }
     val demoVideoUrl: Flow<String?> = context.dataStore.data.map { it[DEMO_VIDEO_URL] }
     val userPhone: Flow<String?> = context.dataStore.data.map { it[USER_PHONE] }
@@ -127,6 +130,7 @@ class Prefs(private val context: Context) {
     suspend fun setLeadsEnabled(v: Boolean) { context.dataStore.edit { it[LEADS_ENABLED] = v } }
     suspend fun setBillContactsAsk(v: String?) { context.dataStore.edit { if (v == null) it.remove(BILL_CONTACTS_ASK) else it[BILL_CONTACTS_ASK] = v } }
     suspend fun setAssistantOn(v: Boolean) { context.dataStore.edit { it[ASSISTANT_ON] = v } }
+    suspend fun setVoiceOrders(v: Boolean) { context.dataStore.edit { it[VOICE_ORDERS] = v } }
     suspend fun setAssistantSpeak(v: Boolean) { context.dataStore.edit { it[ASSISTANT_SPEAK] = v } }
     suspend fun setDemoVideoUrl(v: String) { context.dataStore.edit { it[DEMO_VIDEO_URL] = v } }
     suspend fun setLastSyncCheckpoint(v: Long) { context.dataStore.edit { it[SYNC_CHECKPOINT] = v } }
@@ -278,7 +282,7 @@ class Prefs(private val context: Context) {
             removeSyncState(it)
             it.remove(STAFF_WELCOME); it.remove(STAFF_ENABLED); it.remove(SHOP_DOWNLOAD_PENDING)
             it.remove(GUIDE_STAGE); it.remove(GUIDE_ORDER); it.remove(GUIDE_VARIANT); it.remove(GUIDE_NEW_SHOP)
-            it.remove(CUSTOMER_FLOW); it.remove(SERVICES_SETUP); it.remove(ASSISTANT_ON)
+            it.remove(CUSTOMER_FLOW); it.remove(SERVICES_SETUP); it.remove(ASSISTANT_ON); it.remove(VOICE_ORDERS)
             it.remove(ACCESS_TOKEN); it.remove(ACCESS_EXPIRES_AT); it.remove(REFRESH_TOKEN)
             it.remove(USER_ID); it.remove(USER_PHONE)
             it.remove(SUB_ACTIVE); it.remove(SUB_ACTIVE_USER); it.remove(SUB_ENDS_AT); it.remove(FREE_ORDERS)
