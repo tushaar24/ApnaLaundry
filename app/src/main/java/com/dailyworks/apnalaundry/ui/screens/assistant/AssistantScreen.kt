@@ -379,7 +379,7 @@ private fun NewOrderCard(
                 editId = null, custId = custId, pickup = d.pickup, delivery = d.delivery,
                 pickupDate = AppDate.TODAY, pickupTime24 = "", deliveryDate = d.deliveryDate, deliveryTime24 = "",
                 ddAuto = d.ddAuto, fee = 0, express = d.express, exAmt = d.exAmt, discount = 0,
-                lines = d.lines, quickAmount = 0, quickPieces = 0, serialNo = Selectors.nextSerial(st),
+                lines = d.lines, quickAmount = 0, quickPieces = 0, serialAuto = true,
                 exPct = d.exPct, discPct = 0,
                 gstOn = st.shop.gstOn, gstPct = st.shop.gstPct, gstMode = st.shop.gstMode,
                 note = d.note,

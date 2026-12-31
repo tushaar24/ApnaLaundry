@@ -492,17 +492,23 @@ class ShopViewModel(
         gstOn: Boolean = false, gstPct: Double = 0.0, gstMode: String = "excl",
         note: String = "",
         khataOnBill: Boolean? = null, // null = keep the order's (edit) / on (new)
+        serialAuto: Boolean = false, // a new order whose number nobody typed: worked out again at the save
+        onFailed: () -> Unit = {},
         onDone: (LaundryRepository.SaveOrderResult) -> Unit,
     ) = viewModelScope.launch {
         invalidateUndo()
         val res = runCatching {
+            val serial = if (serialAuto && editId == null) {
+                sync.beforeNumbering()
+                Selectors.nextSerial(repo.stateOnce(shopDir.activeId.value))
+            } else serialNo
             repo.saveOrder(
                 editId, custId, pickup, delivery, pickupDate, pickupTime24, deliveryDate, deliveryTime24, ddAuto,
-                fee, express, exAmt, discount, lines, quickAmount, quickPieces, serialNo = serialNo,
+                fee, express, exAmt, discount, lines, quickAmount, quickPieces, serialNo = serial,
                 exPct = exPct, discPct = discPct, gstOn = gstOn, gstPct = gstPct, gstMode = gstMode, note = note,
                 khataOnBill = khataOnBill,
             )
-        }.getOrElse { if (it is NullPointerException) { publish(CmdResult(tr("Still loading the shop — try again in a moment"))); return@launch } else throw it }
+        }.getOrElse { if (it is NullPointerException) { publish(CmdResult(tr("Still loading the shop — try again in a moment"))); onFailed(); return@launch } else throw it }
         res.toast?.let { publish(CmdResult(it, res.undo)) }
         if (!res.edited) _orderCreated.value = res.orderId
         sync.requestSync()

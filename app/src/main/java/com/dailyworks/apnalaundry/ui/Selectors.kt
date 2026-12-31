@@ -83,6 +83,16 @@ object Selectors {
     }
 
     /**
+     * Another order that already has bill number [serial], or null; the newest one when there are
+     * several. [exceptId] = the order being edited. An order without a serial shows its id.
+     */
+    fun orderWithSerial(state: LaundryState, serial: String, exceptId: Int? = null): Order? {
+        val no = serial.trim()
+        if (no.isEmpty()) return null
+        return state.orders.filter { it.id != exceptId && it.no() == no }.maxWithOrNull(compareBy({ it.createdOn }, { it.id }))
+    }
+
+    /**
      * "1 order" / "3 orders" — counted label with the right plural, in the
      * app's language. Each noun callers pass has its own pair of texts (a
      * translation can't just add an "s"); an unknown noun stays English.

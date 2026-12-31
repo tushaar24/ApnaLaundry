@@ -14,7 +14,8 @@ import com.dailyworks.apnalaundry.data.shops.ShopDirectory
  */
 class IdPool(private val prefs: Prefs, private val api: SyncApi, private val shops: ShopDirectory) {
 
-    private suspend fun enabled(shop: String) = shops.ref(shop)?.staff != null || prefs.shopHasStaff(shop)
+    /** Whether several phones take orders in [shop]: worked as staff, or an owner's shop with staff. */
+    suspend fun enabled(shop: String) = shops.ref(shop)?.staff != null || prefs.shopHasStaff(shop)
 
     /** The next reserved [kind] ("order" | "customer") number for [shop], or null (use the counter). */
     suspend fun take(shop: String, kind: String): Int? {

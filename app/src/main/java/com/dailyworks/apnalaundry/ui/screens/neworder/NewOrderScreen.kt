@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.data.experiments.CustomerFlow
 import com.dailyworks.apnalaundry.core.AppDate
+import com.dailyworks.apnalaundry.domain.LaundryState
 import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.domain.BillDetails
@@ -169,6 +170,8 @@ fun NewOrderScreen(
     var loaded by remember { mutableStateOf(false) }
     // For "New Order Abandoned": how far the owner got before leaving without saving.
     var saved by remember { mutableStateOf(false) }
+    // Save works once: a second tap while the first one saves made the same order twice.
+    var saving by remember { mutableStateOf(false) }
     var custFormOpened by remember { mutableStateOf(false) }
     var custAdded by remember { mutableStateOf(false) }
     var custSheetOpens by remember { mutableIntStateOf(0) }
@@ -396,13 +399,7 @@ fun NewOrderScreen(
         ) {
             Spacer(Modifier.height(2.dp))
             // ---- serial no. ----
-            val serialFocus = remember { FocusRequester() }
-            FieldBox(
-                serialText, { serialTouched = true; serialText = it.filter { c -> c.isLetterOrDigit() && c.code < 128 || c in "_/-" }.take(12) },
-                prefix = tr("# Serial no."), height = 48.dp,
-                fieldModifier = Modifier.focusRequester(serialFocus),
-                trailing = { EditIcon(tr("Edit serial no.")) { serialFocus.requestFocus() } },
-            )
+            SerialField(serialText, serialTouched, state, editId) { serialTouched = true; serialText = it }
             // ---- customer ----
             Column(Modifier.tourTarget(targets, tourScroll, TOUR_CUSTOMER), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(tr("Customer"))
@@ -523,7 +520,7 @@ fun NewOrderScreen(
         // ---- sticky bottom bar ----
         Column(Modifier.fillMaxWidth().background(Tokens.Card).padding(16.dp).windowInsetsPadding(WindowInsets.navigationBars)) {
             PrimaryButton(
-                ctaLabel, Modifier.spotlightTarget(targets, "tour_$TOUR_SAVE"), enabled = ready, height = 56.dp,
+                if (saving) tr("Saving…") else ctaLabel, Modifier.spotlightTarget(targets, "tour_$TOUR_SAVE"), enabled = ready, height = 56.dp,
                 onDisabledClick = {
                     saveBlockedTaps++
                     val reason = when {
@@ -536,7 +533,8 @@ fun NewOrderScreen(
                     if (noAddress && reason == "address" && cust != null) askAddress(cust.id, "save_button")
                 },
             ) {
-                if (!ready) return@PrimaryButton
+                if (!ready || saving) return@PrimaryButton
+                saving = true
                 shopVm.saveOrder(
                     editId = editId, custId = cust!!.id, pickup = pickup, delivery = delivery,
                     pickupDate = pickupDate, pickupTime24 = pickupTime, deliveryDate = dd.dropIso, deliveryTime24 = deliveryTime,
@@ -546,7 +544,7 @@ fun NewOrderScreen(
                     lines = clothes.lines(services), quickAmount = if (showQuickBox) quickAmt.toIntOrNull() ?: 0 else 0,
                     quickPieces = if (showQuickBox) quickPcs.toIntOrNull() ?: 0 else 0,
                     serialNo = serialText, khataOnBill = khataOnBill,
-                    note = note,
+                    note = note, serialAuto = !serialTouched, onFailed = { saving = false },
                 ) { result ->
                     saved = true
                     if (tourOn) shopVm.tourOrderSaved(result.orderId)
@@ -575,6 +573,26 @@ fun NewOrderScreen(
     }
     if (editingRates) RatesOverlay(shopVm) { editingRates = false }
     if (addingService) AddServiceOverlay(services, shopVm) { addingService = false }
+}
+
+/** The bill number, and whose order has it already when the owner typed one that is taken (it still saves). */
+@Composable
+private fun SerialField(serial: String, touched: Boolean, state: LaundryState, editId: Int?, onType: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    val taken = if (touched) remember(serial, state.orders, editId) { Selectors.orderWithSerial(state, serial, editId) } else null
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FieldBox(
+            serial, { onType(it.filter { c -> c.isLetterOrDigit() && c.code < 128 || c in "_/-" }.take(12)) },
+            prefix = tr("# Serial no."), height = 48.dp,
+            fieldModifier = Modifier.focusRequester(focus),
+            trailing = { EditIcon(tr("Edit serial no.")) { focus.requestFocus() } },
+        )
+        if (taken != null) Text(
+            tr("Serial no. {no} is already used: {name}, {date}", "no" to taken.no(),
+                "name" to Selectors.customer(state, taken.custId).name, "date" to AppDate.dmy(taken.createdOn)),
+            style = fig(14, color = Tokens.OrangeText),
+        )
+    }
 }
 
 /**
