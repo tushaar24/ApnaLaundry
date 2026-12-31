@@ -65,7 +65,7 @@ export function invalidateUndo() {
 function statusWa(orderId: number): string | undefined {
   const o = orderOf(orderId);
   const c = rows().customers.find((x) => x.id === o.custId);
-  return c ? waLink(c.phone, statusMessage(rows().shop?.name ?? "", c.name, o)) : undefined;
+  return c ? waLink(c.phone, statusMessage({ name: rows().shop?.name ?? "", readyLine: rows().shop?.readyLine ?? "" }, c.name, o)) : undefined;
 }
 
 function firstName(name: string): string {
@@ -191,7 +191,7 @@ export async function ensureSeeded(shopPhone: string | null) {
     ...r,
     shop: {
       name: DEFAULT_SHOP_NAME, phone: shopPhone ?? "", expressPct: DEFAULT_EXPRESS_PCT,
-      ...emptyBillDetails(shopPhone ?? ""), ...gstDefaults(), onboardingStep: "intro",
+      ...emptyBillDetails(shopPhone ?? ""), ...gstDefaults(), onboardingStep: "intro", readyLine: "",
       nextOrder: 1001, nextCust: 1, ...stamp(),
     },
     services: seedServices.map((s) => ({ ...s, ...stamp(), deleted: false })),
@@ -574,6 +574,12 @@ export function updateShop(name: string, expressPct: number) {
   }));
   // Keep the CleverTap profile's Name current with the shop name.
   if (name.trim() !== "") Analytics.updateProfile({ Name: name.trim() });
+  requestSync();
+}
+
+/** The last line of the "your clothes are ready" message ("" = the usual one). */
+export function setReadyLine(readyLine: string) {
+  setRows((r) => ({ ...r, shop: r.shop ? { ...r.shop, readyLine, ...stamp() } : r.shop }));
   requestSync();
 }
 

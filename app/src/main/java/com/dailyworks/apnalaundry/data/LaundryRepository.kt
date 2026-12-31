@@ -297,7 +297,7 @@ class LaundryRepository(
 
     /** The customer's status update as a wa.me link (for the toast's WhatsApp button). */
     private fun statusWa(st: LaundryState, o: Order): String? =
-        st.customers.firstOrNull { it.id == o.custId }?.let { StatusMessage.link(st.shop.name, it, o) }
+        st.customers.firstOrNull { it.id == o.custId }?.let { StatusMessage.link(st.shop, it, o) }
 
     /** Writes an existing order — never over a deleted one (it stays gone everywhere). */
     private suspend fun putOrder(e: OrderEntity) {
@@ -808,6 +808,14 @@ class LaundryRepository(
             n
         } ?: return
         if (!name.isNullOrBlank()) Analytics.updateProfile(mapOf("Name" to name))
+    }
+
+    /** The last line of the "your clothes are ready" message ("" = the usual one). */
+    suspend fun setReadyLine(line: String) {
+        editShop { e ->
+            if (e.readyLine == line) null
+            else e.copy(readyLine = line, dirty = true, updatedAt = SyncClock.now())
+        }
     }
 
     /**

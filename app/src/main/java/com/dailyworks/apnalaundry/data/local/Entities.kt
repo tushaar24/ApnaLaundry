@@ -42,6 +42,8 @@ data class ShopEntity(
     @ColumnInfo(defaultValue = "excl") val gstMode: String = "excl",
     // Customer's address printed on bills (v10).
     @ColumnInfo(defaultValue = "0") val custAddressOnBill: Boolean = false,
+    // The owner's last line of the order-ready message (v13).
+    @ColumnInfo(defaultValue = "") val readyLine: String = "",
 )
 
 @Entity(tableName = "services")

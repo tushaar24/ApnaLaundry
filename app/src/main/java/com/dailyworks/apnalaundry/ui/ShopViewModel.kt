@@ -429,6 +429,10 @@ class ShopViewModel(
     fun updateShopDetails(name: String? = null, details: BillDetails.Fields? = null) =
         viewModelScope.launch { invalidateUndo(); repo.updateShopDetails(name, details); sync.requestSync() }
 
+    /** Settings → Order ready message: the owner's own last line. */
+    fun setReadyLine(line: String) =
+        viewModelScope.launch { invalidateUndo(); repo.setReadyLine(line); sync.requestSync() }
+
     fun setOnboardingStep(step: String) =
         viewModelScope.launch { repo.setOnboardingStep(step); sync.requestSync() }
 

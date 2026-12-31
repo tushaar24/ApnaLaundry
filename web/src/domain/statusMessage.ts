@@ -9,11 +9,11 @@ import { orderNo } from "./selectors";
  * (asterisks render bold). The owner sends it from the toast after the
  * change — nothing is sent by itself. Port of StatusMessage.kt.
  */
-export function statusMessage(shopName: string, customerName: string, o: Order): string {
+export function statusMessage(shopRow: { name: string; readyLine: string }, customerName: string, o: Order): string {
   const first = customerName.startsWith("+") ? customerName : customerName.split(" ")[0];
   const hi = `Hi ${first}, `;
   const no = `#${orderNo(o)}`;
-  const shop = `*${shopName}*`;
+  const shop = `*${shopRow.name}*`;
   switch (o.status) {
     case "CREATED":
       return hi + `we'll pick up your clothes for order ${no}` + (o.pickupDate ? ` on ${AppDate.plain(o.pickupDate)}` : "") + `. — ${shop}`;
@@ -30,7 +30,7 @@ export function statusMessage(shopName: string, customerName: string, o: Order):
         (o.lines.length > 0 ? ` Total *${rupees(amtOf(o))}*.` : "") +
         (o.delivery === "HOME"
           ? o.deliveryDate ? ` We'll deliver them on ${AppDate.plain(o.deliveryDate)}.` : " We'll deliver them soon."
-          : " You can collect them anytime.")
+          : ` ${shopRow.readyLine || "You can collect them anytime."}`)
       );
     case "DELIVERED":
       return hi + `your order ${no} has been delivered. Thank you for choosing ${shop}!`;

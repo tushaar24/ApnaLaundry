@@ -59,6 +59,7 @@ export interface ShopDto {
   // Last-used GST setting — absent from servers before the GST release.
   gstOn?: boolean; gstPct?: number; gstMode?: string;
   custAddressOnBill?: boolean; // absent from servers before app 1.0.18 (2026-11-04)
+  readyLine?: string; // the owner's last line of the order-ready message; absent from servers before 2027-01
 }
 export interface ServiceDto {
   id: string; name: string; mode: string; ratePerKg: number | null;
@@ -111,12 +112,12 @@ export function shopToDto(r: ShopRow): ShopDto {
   const {
     name, phone, expressPct, nextOrder, nextCust, updatedAt,
     billPhone, address, gstin, email, upiId, logoId, terms, termsCustom, billTemplate, onboardingStep,
-    gstOn, gstPct, gstMode, custAddressOnBill,
+    gstOn, gstPct, gstMode, custAddressOnBill, readyLine,
   } = r;
   return {
     name, phone, expressPct, nextOrder, nextCust, updatedAt,
     billPhone, address, gstin, email, upiId, logoId, terms, termsCustom, billTemplate, onboardingStep,
-    gstOn, gstPct, gstMode, custAddressOnBill,
+    gstOn, gstPct, gstMode, custAddressOnBill, readyLine,
   };
 }
 export function shopFromDto(d: ShopDto): ShopRow {
@@ -125,6 +126,7 @@ export function shopFromDto(d: ShopDto): ShopRow {
     ...billDetailsFrom(d, d.phone),
     onboardingStep: onboardingStepFrom(d.onboardingStep),
     gstOn: !!d.gstOn, gstPct: gstPctFrom(d.gstPct, DEFAULT_GST_PCT), gstMode: gstModeFrom(d.gstMode),
+    readyLine: d.readyLine ?? "",
     nextOrder: d.nextOrder, nextCust: d.nextCust, updatedAt: d.updatedAt, dirty: false,
   };
 }

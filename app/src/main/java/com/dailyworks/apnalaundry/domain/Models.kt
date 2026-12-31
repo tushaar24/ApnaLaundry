@@ -140,10 +140,12 @@ data class Shop(
     val upiId: String = "", // QR printed only when valid
     val logoId: String = "",
     val terms: List<String> = emptyList(), // preset ids
-    val termsCustom: String = "",
+    val termsCustom: String = "", // the owner's own terms, one on each line
     val billTemplate: String = BillDetails.CLASSIC,
     /** Print the customer's saved address under their name on bills (1.0.18; nothing when they have none). */
     val custAddressOnBill: Boolean = false,
+    /** Last line of the order-ready message when the customer collects ("" = "You can collect them anytime."). */
+    val readyLine: String = "",
     /** "" = a shop from before onboarding was tracked; else intro|name|services|bill|done. */
     val onboardingStep: String = "",
     /** The id the next new order gets. */

@@ -11,6 +11,7 @@ import { paywallInfo, useBillingStore, inCancelGrace, accessUntilIso } from "@/d
 import { useScreenView } from "@/analytics/useScreenView";
 import { AppCard, FieldBox, SectionLabel } from "@/ui/basics";
 import { IcChevronRight } from "@/ui/icons";
+import { ReadyMessageSheet } from "@/ui/readyMessage";
 import { Shell, useNav } from "@/ui/shell";
 
 /** Settings — port of ui/screens/settings/SettingsScreen.kt. */
@@ -29,6 +30,7 @@ function SettingsScreen() {
   const router = useRouter();
   const shop = state.shop;
   const [name, setName] = useState(shop.name);
+  const [readyOpen, setReadyOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   useScreenView("settings");
 
@@ -88,6 +90,18 @@ function SettingsScreen() {
           <span className="text-[15px] font-bold text-blue">Edit</span>
         </div>
       </AppCard>
+
+      {/* The order-ready message's last line */}
+      <AppCard onClick={() => setReadyOpen(true)}>
+        <div className="flex w-full items-center justify-between gap-3 p-4">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[16px] font-bold">Order ready message</span>
+            <span className="line-clamp-2 text-[13px] text-muted">{shop.readyLine || "You can collect them anytime."}</span>
+          </span>
+          <span className="text-[15px] font-bold text-blue">Edit</span>
+        </div>
+      </AppCard>
+      {readyOpen ? <ReadyMessageSheet state={state} nextOrder={1001} onClose={() => setReadyOpen(false)} /> : null}
 
       {/* Subscription row (manage / cancel the plan) — also while a cancelled
           plan still runs, so the owner can see until when. */}
