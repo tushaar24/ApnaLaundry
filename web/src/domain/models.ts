@@ -123,7 +123,7 @@ export interface BillDetails {
   upiId: string; // QR printed only when valid
   logoId: string; // uploaded logo ("" = none)
   terms: string[]; // preset ids, see domain/billDetails TERM_PRESETS
-  termsCustom: string;
+  termsCustom: string; // the owner's own terms, one on each line
   billTemplate: BillTemplate;
   custAddressOnBill: boolean; // print the customer's saved address under their name (nothing when they have none)
 }
@@ -132,6 +132,7 @@ export interface Shop extends BillDetails {
   name: string;
   phone: string;
   expressPct: number;
+  readyLine: string; // last line of the order-ready message when the customer collects ("" = "You can collect them anytime.")
   onboardingStep: OnboardingStep;
   // The last-used GST setting: pre-fills every new order (every change on a new order saves it back).
   gstOn: boolean;

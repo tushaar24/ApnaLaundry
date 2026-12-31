@@ -172,7 +172,7 @@ private fun autoFocus(): Modifier {
 // ───────────────────────── editors ─────────────────────────
 
 @Composable
-private fun EditorFooter(canRemove: Boolean, onRemove: () -> Unit, onDone: () -> Unit) {
+internal fun EditorFooter(canRemove: Boolean, onRemove: () -> Unit, onDone: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (canRemove) {
             OutlineButton(tr("Remove"), Modifier.weight(1f), border = Tokens.Orange, fg = Tokens.DeleteRed) { onRemove() }
@@ -298,8 +298,15 @@ private fun TermsEditor(terms: List<String>, custom: String, onSave: (List<Strin
                     Text(tr(t.text), style = fig(14, FontWeight.Medium), modifier = Modifier.weight(1f))
                 }
             }
-            Text(tr("Your own line"), style = fig(13, FontWeight.Bold, Tokens.InkSecondary), modifier = Modifier.padding(top = 8.dp))
-            FieldBox(own, { own = it.take(80) }, placeholder = tr("e.g. Sunday closed"), height = 52.dp)
+            Text(tr("Your own lines"), style = fig(13, FontWeight.Bold, Tokens.InkSecondary), modifier = Modifier.padding(top = 8.dp))
+            FieldBox(
+                own, { own = it.take(BillDetails.TERMS_MAX) }, placeholder = tr("e.g. Sunday closed"), height = 132.dp,
+                singleLine = false, capitalization = KeyboardCapitalization.Sentences, textStyle = fig(15, FontWeight.Medium),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr("Write each one on a new line"), style = fig(13, color = Tokens.Muted), modifier = Modifier.weight(1f))
+                Text("${own.length}/${BillDetails.TERMS_MAX}", style = fig(12, color = Tokens.Faint))
+            }
             EditorFooter(
                 canRemove = terms.isNotEmpty() || custom.isNotEmpty(),
                 onRemove = { onSave(emptyList(), "") },

@@ -9,6 +9,7 @@ import com.dailyworks.apnalaundry.domain.LaundryMath
 import com.dailyworks.apnalaundry.domain.Order
 import com.dailyworks.apnalaundry.domain.OrderStatus
 import com.dailyworks.apnalaundry.domain.Route
+import com.dailyworks.apnalaundry.domain.Shop
 
 /**
  * The WhatsApp update a customer gets when their order changes status
@@ -17,7 +18,8 @@ import com.dailyworks.apnalaundry.domain.Route
  * (in the app's language; the English is word for word the web's).
  */
 object StatusMessage {
-    fun text(shopName: String, customerName: String, o: Order): String {
+    fun text(shop: Shop, customerName: String, o: Order): String {
+        val shopName = shop.name
         val first = if (customerName.startsWith("+")) customerName else customerName.substringBefore(" ")
         val no = o.no()
         return when (o.status) {
@@ -32,7 +34,8 @@ object StatusMessage {
                 tr("Hi {name}, your clothes are ready at *{shop}* (order #{no}).", "name" to first, "no" to no, "shop" to shopName) +
                     (if (o.lines.isNotEmpty()) " " + tr("Total *{amount}*.", "amount" to Money.rupees(LaundryMath.amtOf(o))) else "") + " " +
                     when {
-                        o.delivery != Route.HOME -> tr("You can collect them anytime.")
+                        // The owner's own words when they wrote some (Settings → Order ready message).
+                        o.delivery != Route.HOME -> shop.readyLine.ifBlank { tr("You can collect them anytime.") }
                         o.deliveryDate.isNotBlank() -> tr("We'll deliver them on {date}.", "date" to AppDate.plain(o.deliveryDate))
                         else -> tr("We'll deliver them soon.")
                     }
@@ -42,9 +45,9 @@ object StatusMessage {
     }
 
     /** wa.me link that opens the customer's chat with the update typed in. */
-    fun link(shopName: String, c: Customer, o: Order): String {
+    fun link(shop: Shop, c: Customer, o: Order): String {
         val digits = c.phone.filter { it.isDigit() }.takeLast(10)
-        val t = Uri.encode(text(shopName, c.name, o))
+        val t = Uri.encode(text(shop, c.name, o))
         return if (digits.length == 10) "https://wa.me/91$digits?text=$t" else "https://wa.me/?text=$t"
     }
 }

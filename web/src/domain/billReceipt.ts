@@ -124,7 +124,7 @@ export function receiptFromSample(d: SampleBillData): BillReceipt {
     readyInDays: null, lockedToPiece: false, sortOrder: s.sortOrder, items: s.items,
   }));
   const shop: Shop = {
-    name: d.shop.name, phone: d.shop.phone, expressPct: d.shop.expressPct, onboardingStep: "",
+    name: d.shop.name, phone: d.shop.phone, expressPct: d.shop.expressPct, onboardingStep: "", readyLine: "",
     ...billDetailsFrom(d.shop, d.shop.phone), ...gstDefaults(),
   };
   return sampleReceipt(shop, sampleOrder(services, shop.expressPct, 1001), shop.billTemplate);

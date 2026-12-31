@@ -538,11 +538,11 @@ private fun StatusCard(orderIds: List<Int>, key: String, used: Set<String>, stat
             val c = Selectors.customer(state, o.custId)
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Divider))
             Text("#${o.no()} · ${c.name} · ${statusLabel(o.status)}", style = fig(15, FontWeight.Bold))
-            Text(StatusMessage.text(state.shop.name, c.name, o).replace("*", ""), style = fig(13, color = Tokens.InkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(StatusMessage.text(state.shop, c.name, o).replace("*", ""), style = fig(13, color = Tokens.InkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
             val k = "$key:$id"
             if (k in used) DoneText(tr("WhatsApp opened ✓"))
             WaButton(if (k in used) tr("Send again") else tr("Send to {name} on WhatsApp", "name" to Selectors.firstName(c.name)), Modifier.fillMaxWidth()) {
-                openWhatsApp(context, StatusMessage.link(state.shop.name, c, o))
+                openWhatsApp(context, StatusMessage.link(state.shop, c, o))
                 vm.used(k, "status_update", "Opened WhatsApp with the status update of #${o.no()} for ${c.name}")
             }
         }

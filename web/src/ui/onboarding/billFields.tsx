@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { BillDetails } from "@/domain/models";
 import {
   cleanAddress, cleanEmail, cleanGstin, cleanPhone, cleanTermsCustom, cleanUpi, emailCheck, fmtBillPhone, gstinCheck,
-  isEmailValid, isGstinValid, isPhoneValid, isUpiValid, TERM_PRESETS, termLines, upiCheck, type Check,
+  isEmailValid, isGstinValid, isPhoneValid, isUpiValid, TERM_PRESETS, TERMS_MAX, termLines, upiCheck, type Check,
 } from "@/domain/billDetails";
 import { uploadLogo } from "@/data/logoUpload";
 import * as Repo from "@/data/repository";
@@ -89,7 +89,7 @@ export function FieldsSheet({
 
 // ───────────────────────── editors ─────────────────────────
 
-function EditorFooter({ canRemove, onRemove, onDone, doneLabel = "Done" }: { canRemove: boolean; onRemove: () => void; onDone: () => void; doneLabel?: string }) {
+export function EditorFooter({ canRemove, onRemove, onDone, doneLabel = "Done" }: { canRemove: boolean; onRemove: () => void; onDone: () => void; doneLabel?: string }) {
   return (
     <div className="mt-5 flex gap-3">
       {canRemove ? (
@@ -237,15 +237,16 @@ function TermsEditor({ terms, custom, onSave, onBack }: { terms: string[]; custo
           );
         })}
       </div>
-      <label htmlFor="own-term" className="mt-4 block text-[13px] font-bold text-inksecondary">Your own line</label>
-      <FieldBox
+      <label htmlFor="own-term" className="mt-4 block text-[13px] font-bold text-inksecondary">Your own lines</label>
+      <textarea
+        id="own-term"
         value={own}
-        onChange={(x) => setOwn(x.slice(0, 80))}
+        onChange={(e) => setOwn(e.target.value.slice(0, TERMS_MAX))}
         placeholder="e.g. Sunday closed"
-        h={52}
-        className="mt-1.5"
-        inputProps={{ id: "own-term", maxLength: 80 }}
+        rows={4}
+        className="mt-1.5 w-full resize-none rounded-xl border-[1.5px] border-fieldborder bg-card px-3.5 py-3 text-[15px] font-medium text-ink placeholder:text-muted"
       />
+      <p className="mt-1 flex justify-between gap-3 text-[13px] text-muted"><span>Write each one on a new line</span><span className="text-[12px] text-faint">{own.length}/{TERMS_MAX}</span></p>
       <EditorFooter
         canRemove={terms.length > 0 || custom !== ""}
         onRemove={() => onSave([], "")}
