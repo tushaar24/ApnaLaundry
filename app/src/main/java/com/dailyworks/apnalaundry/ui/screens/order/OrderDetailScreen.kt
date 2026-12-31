@@ -46,6 +46,7 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.AppDate
 import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.core.tr
+import com.dailyworks.apnalaundry.domain.BillReceipt
 import com.dailyworks.apnalaundry.domain.Gst
 import com.dailyworks.apnalaundry.domain.LaundryMath
 import com.dailyworks.apnalaundry.domain.OrderStatus
@@ -86,6 +87,7 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
     val c = Selectors.customer(state, o.custId)
     val gst = LaundryMath.gstOf(o)
     val amt = gst.total
+    val clothes = BillReceipt.piecesOf(o) // the same count as "Total pieces" on the customer's bill (Suresh, S N Laundry, 26 Dec)
     var active by remember { mutableStateOf<ActiveSheet?>(null) }
 
     LaunchedEffect(Unit) { Analytics.screen("order_detail") }
@@ -197,6 +199,7 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
                             if (o.discount > 0) DetailRow(tr("Discount"), "− ${Money.rupees(o.discount)}", Tokens.OrangeText)
                             if (gst.on && gst.mode == Gst.EXCL) DetailRow(Gst.rowLabel(gst, markRounded = true), Gst.rowValue(gst))
                             Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(Tokens.Divider))
+                            if (clothes.isNotEmpty()) DetailRow(tr("Total clothes"), clothes)
                             DetailRow(tr("Total"), Money.rupees(amt), bold = true)
                             if (gst.on && gst.mode == Gst.INCL) Text(Gst.inclusiveLine(gst), style = fig(12, color = Tokens.Muted))
                             Text(paymentText(o, amt), style = fig(13, FontWeight.SemiBold, if (o.status == OrderStatus.DELIVERED && o.paid < amt) Tokens.OrangeText else Tokens.BlueText))

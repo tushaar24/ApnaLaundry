@@ -35,3 +35,6 @@ app/release/
 # Call recordings + transcripts (owners' voices / words) — local only
 /tools/sarvam/data/
 __pycache__/
+
+# Revyl device-testing session state (has the signed-in email)
+.revyl/device-sessions.*
