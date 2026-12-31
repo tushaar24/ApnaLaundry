@@ -153,6 +153,20 @@ class Prefs(private val context: Context) {
     suspend fun shopHasStaff(shop: String): Boolean = context.dataStore.data.first()[hasStaffKey(shop)] == true
     suspend fun setShopHasStaff(shop: String, v: Boolean) { context.dataStore.edit { it[hasStaffKey(shop)] = v } }
 
+    // Bill numbers (1.0.31, data/sync/BillNumbers): what this phone knows of a shop's series, and the last number of its own.
+    private val billJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private fun billSeriesKey(shop: String) = stringPreferencesKey("bill_series_$shop")
+    private fun billSeriesOf(v: String?): com.dailyworks.apnalaundry.data.sync.BillSeries =
+        v?.let { runCatching { billJson.decodeFromString(com.dailyworks.apnalaundry.data.sync.BillSeries.serializer(), it) }.getOrNull() } ?: com.dailyworks.apnalaundry.data.sync.BillSeries()
+    suspend fun billSeries(shop: String) = billSeriesFlow(shop).first()
+    fun billSeriesFlow(shop: String): Flow<com.dailyworks.apnalaundry.data.sync.BillSeries> = context.dataStore.data.map { billSeriesOf(it[billSeriesKey(shop)]) }
+    suspend fun setBillSeries(shop: String, change: (com.dailyworks.apnalaundry.data.sync.BillSeries) -> com.dailyworks.apnalaundry.data.sync.BillSeries) {
+        context.dataStore.edit { it[billSeriesKey(shop)] = billJson.encodeToString(com.dailyworks.apnalaundry.data.sync.BillSeries.serializer(), change(billSeriesOf(it[billSeriesKey(shop)]))) }
+    }
+    private fun billOwnKey(shop: String, letter: String) = longPreferencesKey("bill_own_${shop}_$letter")
+    suspend fun billOwn(shop: String, letter: String): Int = context.dataStore.data.first()[billOwnKey(shop, letter)]?.toInt() ?: 0
+    suspend fun setBillOwn(shop: String, letter: String, n: Int) { context.dataStore.edit { it[billOwnKey(shop, letter)] = n.toLong() } }
+
     // Sync v2 (1.0.20): the shop's last server sequence (0 = none yet: pull by the time checkpoint).
     private fun seqKey(shop: String) = longPreferencesKey("sync_seq_$shop")
     suspend fun syncSeq(shop: String): Long = context.dataStore.data.first()[seqKey(shop)] ?: 0L
@@ -261,15 +275,16 @@ class Prefs(private val context: Context) {
             if (shop == MAIN_SHOP) p[SYNC_CHECKPOINT] = 0L
             p.asMap().keys.filter { k ->
                 k.name == SHOP_CHECKPOINT_PREFIX + shop || k.name == "sync_seq_$shop" || k.name == "shop_has_staff_$shop" ||
-                    k.name == "expenses_pulled_$shop" || k.name.startsWith("id_block_${shop}_")
+                    k.name == "expenses_pulled_$shop" || k.name.startsWith("id_block_${shop}_") ||
+                    k.name == "bill_series_$shop" || k.name.startsWith("bill_own_${shop}_")
             }.forEach { k -> p.remove(k) }
         }
     }
 
-    /** sync_seq_*, id_block_*, shop_has_staff_*, expenses_pulled_* (all per shop). */
+    /** sync_seq_*, id_block_*, shop_has_staff_*, expenses_pulled_*, bill_* (all per shop). */
     private fun removeSyncState(p: androidx.datastore.preferences.core.MutablePreferences) {
         p.asMap().keys.filter { k ->
-            k.name.startsWith("sync_seq_") || k.name.startsWith("id_block_") || k.name.startsWith("shop_has_staff_") || k.name.startsWith("expenses_pulled_")
+            k.name.startsWith("sync_seq_") || k.name.startsWith("id_block_") || k.name.startsWith("shop_has_staff_") || k.name.startsWith("expenses_pulled_") || k.name.startsWith("bill_series_") || k.name.startsWith("bill_own_")
         }.forEach { k -> p.remove(k) }
     }
 

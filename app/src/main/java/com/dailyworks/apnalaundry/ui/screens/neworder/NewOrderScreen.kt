@@ -310,7 +310,8 @@ fun NewOrderScreen(
     val fee = if (anyHome) feeText.toIntOrNull() ?: 0 else 0
     // A new order's serial starts as the last serial + 1 (and keeps following
     // it while orders load) until the owner types in the field.
-    val nextSerial = Selectors.nextSerial(state)
+    val series by shopVm.billSeries.collectAsStateWithLifecycle(com.dailyworks.apnalaundry.data.sync.BillSeries())
+    val nextSerial = Selectors.nextSerial(state, series.letters, series.start)
     LaunchedEffect(nextSerial) {
         if (editId == null && !serialTouched) serialText = nextSerial
     }

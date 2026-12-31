@@ -10,7 +10,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Debounced foreground sync trigger. Every local mutation calls [requestSync];
@@ -37,18 +36,6 @@ class SyncScheduler(private val syncManager: SyncManager) {
         requests.tryEmit(Unit)
     }
 
-    /**
-     * Before a new order gets its bill number: brings in the orders other phones just made, so two
-     * phones don't give the same number (28 Dec 2026: #2841 twice in one shop). Only where several
-     * phones take orders, and never longer than [NUMBERING_WAIT_MS]: offline, the order is saved with
-     * the number this phone knows, and the server settles a clash. The sync itself is not cut off.
-     */
-    suspend fun beforeNumbering() {
-        if (!syncManager.severalPhones()) return
-        val sync = scope.launch { syncManager.syncNow() }
-        withTimeoutOrNull(NUMBERING_WAIT_MS) { sync.join() }
-    }
-
     private var foreground: Job? = null
 
     /** App came to the foreground: sync now, then every minute until [onBackground]. */
@@ -69,6 +56,5 @@ class SyncScheduler(private val syncManager: SyncManager) {
 
     private companion object {
         const val FOREGROUND_INTERVAL_MS = 60_000L
-        const val NUMBERING_WAIT_MS = 2_000L
     }
 }

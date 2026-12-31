@@ -32,6 +32,7 @@ class SyncManager(
     private val api: SyncApi,
     private val repo: LaundryRepository,
     private val idPool: IdPool? = null,
+    private val billNumbers: BillNumbers? = null,
 ) {
     sealed interface Result {
         data object Success : Result
@@ -55,13 +56,11 @@ class SyncManager(
     }
     @Volatile private var sync2Pending = false
 
-    /** Whether other phones take orders in the shop on screen too (it has staff). */
-    suspend fun severalPhones(): Boolean = idPool?.enabled(shops.activeId.value) == true
-
     /** Staff (1.0.20): keeps this phone's reserved order / customer numbers topped up. */
     private suspend fun topUpIds(shop: String) {
         val s = shops.db(shop).shopDao().get() ?: return
         idPool?.topUp(shop, s.nextOrder, s.nextCust)
+        billNumbers?.checkIn(shop)
     }
 
     /**
