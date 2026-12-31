@@ -231,6 +231,13 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
                 }
             }
 
+            // The order-ready message's last line — the owner's
+            if (acc.isOwner) {
+                var readyOpen by remember { mutableStateOf(false) }
+                ReadyMessageCard(shop) { readyOpen = true }
+                if (readyOpen) ReadyMessageSheet(state, onSave = { shopVm.setReadyLine(it); readyOpen = false }, onClose = { readyOpen = false })
+            }
+
             // Subscription row (manage / cancel the plan) — also while a cancelled
             // plan still runs, so the owner can see until when.
             val billing by paywallVm.ui.collectAsStateWithLifecycle()

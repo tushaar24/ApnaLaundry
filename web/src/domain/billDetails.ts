@@ -64,7 +64,14 @@ export const cleanAddress = (s: string) => s.replace(/\s+/g, " ").trim().slice(0
 export const cleanGstin = (s: string) => s.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15);
 export const cleanEmail = (s: string) => s.trim().replace(/\s+/g, "").toLowerCase().slice(0, 80);
 export const cleanUpi = (s: string) => s.trim().replace(/\s+/g, "").slice(0, 60);
-export const cleanTermsCustom = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 80);
+/** The owner's own terms, all lines together (the server and the app keep the same). */
+export const TERMS_MAX = 500;
+/** One term on each line, blank lines out. */
+export const ownTerms = (s: string) => s.split(/[\r\n]+/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+export const cleanTermsCustom = (s: string) => ownTerms(s).join("\n").slice(0, TERMS_MAX).trim();
+/** The owner's last line of the order-ready message: one line. */
+export const READY_LINE_MAX = 200;
+export const cleanReadyLine = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, READY_LINE_MAX);
 
 // ── validation (§8) ──
 
@@ -107,11 +114,9 @@ export function fmtBillPhone(p: string): string {
   return p.length === 10 ? `+91 ${p.slice(0, 5)} ${p.slice(5)}` : p ? `+91 ${p}` : "";
 }
 
-/** Terms printed at the bottom of a bill, in preset order, then the custom line. */
+/** Terms printed at the bottom of a bill, in preset order, then the owner's own lines. */
 export function termLines(d: Pick<BillDetails, "terms" | "termsCustom">): string[] {
-  const out = TERM_PRESETS.filter((t) => d.terms.includes(t.id)).map((t) => t.text);
-  if (d.termsCustom.trim()) out.push(d.termsCustom.trim());
-  return out;
+  return [...TERM_PRESETS.filter((t) => d.terms.includes(t.id)).map((t) => t.text), ...ownTerms(d.termsCustom)];
 }
 
 /** How many optional fields the owner has filled (the "+ Add fields" badge). */

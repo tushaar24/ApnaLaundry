@@ -75,7 +75,16 @@ object BillDetails {
     fun cleanGstin(s: String) = s.uppercase().filter { it in '0'..'9' || it in 'A'..'Z' }.take(15)
     fun cleanEmail(s: String) = s.trim().replace(Regex("\\s+"), "").lowercase().take(80)
     fun cleanUpi(s: String) = s.trim().replace(Regex("\\s+"), "").take(60)
-    fun cleanTermsCustom(s: String) = s.replace(Regex("\\s+"), " ").trim().take(80)
+
+    /** The owner's own terms, all lines together (the server keeps the same). */
+    const val TERMS_MAX = 500
+    /** One term on each line, blank lines out. */
+    fun ownTerms(s: String): List<String> = s.lines().map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }
+    fun cleanTermsCustom(s: String) = ownTerms(s).joinToString("\n").take(TERMS_MAX).trim()
+
+    /** The owner's last line of the order-ready message: one line. */
+    const val READY_LINE_MAX = 200
+    fun cleanReadyLine(s: String) = s.replace(Regex("\\s+"), " ").trim().take(READY_LINE_MAX)
 
     // ── validation (handoff §8) ──
     const val NAME_MIN = 2
@@ -119,9 +128,9 @@ object BillDetails {
         else -> ""
     }
 
-    /** Terms printed at the bottom of a bill: presets in order, then the custom line. */
+    /** Terms printed at the bottom of a bill: presets in order, then the owner's own lines. */
     fun termLines(terms: List<String>, custom: String): List<String> =
-        TERM_PRESETS.filter { it.id in terms }.map { it.text } + listOfNotNull(custom.trim().ifEmpty { null })
+        TERM_PRESETS.filter { it.id in terms }.map { it.text } + ownTerms(custom)
 
     /** How many optional fields the owner filled (the "+ Add fields" badge). */
     fun addedCount(f: Fields, loginPhone: String): Int {
