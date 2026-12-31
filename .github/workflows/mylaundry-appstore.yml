@@ -1,0 +1,77 @@
+# MyLaundry iOS releases — the App Store twin of "MyLaundry Play" (mylaundry-play.yml).
+# Builds run on Xcode Cloud; this workflow only drives App Store Connect through its API.
+#   status   Xcode Cloud runs, TestFlight builds, App Store versions and review state (any branch)
+#   build    start an Xcode Cloud workflow (default "Release") on the branch this run is on
+#   submit   send the processed build of the repo's MARKETING_VERSION to App Review (prod only;
+#            confirmation = exact prod commit SHA). Release type MANUAL: nothing goes live yet.
+#   release  make the approved version live on the App Store (prod only; confirmation = SHA)
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY (App Store Connect API team key, .p8 text).
+name: MyLaundry App Store
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Action to perform
+        type: choice
+        options: [status, build, submit, release]
+        default: status
+        required: true
+      xcode_workflow:
+        description: For build, the Xcode Cloud workflow name
+        type: string
+        default: Release
+        required: false
+      build_number:
+        description: For submit, a specific build number (default = newest processed build)
+        type: string
+        required: false
+      whats_new:
+        description: For submit, the "What's New" text for this version (needed for updates)
+        type: string
+        required: false
+      confirmation:
+        description: For submit or release, enter the exact prod commit SHA
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  appstore:
+    if: >-
+      github.repository_id == '1380241533' &&
+      (github.ref == 'refs/heads/prod' || inputs.operation == 'status' || inputs.operation == 'build')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: mylaundry-appstore-${{ inputs.operation == 'status' && github.run_id || 'write' }}
+      cancel-in-progress: false
+    env:
+      OPERATION: ${{ inputs.operation }}
+    steps:
+      - name: Check requested operation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          case "$OPERATION" in
+            status|build) ;;
+            submit|release) test "$GITHUB_REF" = refs/heads/prod && test "$CONFIRMATION" = "$GITHUB_SHA" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Install the JWT library
+        run: python3 -m pip install --quiet 'PyJWT[crypto]==2.10.1'
+      - name: Talk to App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          XCODE_WORKFLOW: ${{ inputs.xcode_workflow }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          WHATS_NEW: ${{ inputs.whats_new }}
+        run: |
+          : "${ASC_KEY_ID:?Missing ASC_KEY_ID}" "${ASC_ISSUER_ID:?Missing ASC_ISSUER_ID}" "${ASC_PRIVATE_KEY:?Missing ASC_PRIVATE_KEY}"
+          python3 .github/mylaundry_appstore.py
