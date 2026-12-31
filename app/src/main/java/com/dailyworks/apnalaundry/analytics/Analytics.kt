@@ -867,6 +867,13 @@ object Analytics {
     /** card: new_order | send_bill | status_update | reminder | whatsapp_message | change_status | payment | edit_order | rate_card | customer | old_baaki | delete_order. */
     fun assistantCardShown(card: String) = track("Assistant Card Shown", mapOf("card" to card))
 
+    /**
+     * A new-order card from VoiceOrders. customer: saved | choose | new; number (new only): said | contacts |
+     * partial | missing; newItems: how many aren't on the rate card; serviceGuessed: the app picked the service.
+     */
+    fun assistantOrderDrafted(customer: String, number: String?, newItems: Int, serviceGuessed: Boolean) =
+        track("Assistant Order Drafted", mapOf("customer" to customer, "number" to number, "new_items" to newItems, "service_guessed" to serviceGuessed))
+
     /** The owner tapped a card's button (order saved, WhatsApp opened, order marked). */
     fun assistantCardUsed(card: String) = track("Assistant Card Used", mapOf("card" to card))
 
