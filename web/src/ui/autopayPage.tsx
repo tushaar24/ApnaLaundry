@@ -58,9 +58,22 @@ export function AutopayPage({ id }: { id: string }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy]);
 
+  // Razorpay can close as "cancelled" although the money arrived: ask the server for up to 10 s before saying so.
+  async function checkAfterClose(): Promise<void> {
+    setNote("Checking your payment… Don't pay again yet.");
+    for (let i = 0; i < 5; i++) {
+      const info = await load().catch(() => null);
+      if (info?.active) { setNote(""); setBusy(false); return; }
+      await new Promise((ok) => setTimeout(ok, 2000));
+    }
+    setBusy(false);
+    setNote("We haven't received your payment. If money left your account, don't pay again: message us. If not, tap the button to try again.");
+  }
+
   async function pay() {
     if (view.kind !== "ready" || busy) return;
     setBusy(true); setNote("");
+    let paid = false; // Checkout reported success: its closing is not a cancel
     try {
       const r = await fetch(`/api/laundry/public/autopay/${encodeURIComponent(id)}/order`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       const o = (await r.json().catch(() => ({}))) as { success?: boolean; code?: string; message?: string; orderId?: string; keyId?: string; amount?: number; shopName?: string; phone?: string };
@@ -69,7 +82,7 @@ export function AutopayPage({ id }: { id: string }) {
       await openOrderCheckout(
         { orderId: o.orderId, keyId: o.keyId, amount: o.amount, description: `MyLaundry · ${view.info.oneTime.label || "1 year"} · ${rupees(o.amount)}`, name: o.shopName || view.info.shopName, contact: o.phone ? `+91${o.phone}` : undefined },
         {
-          onPaid: async (proof) => {
+          onPaid: async (proof) => { paid = true;
             setNote("Payment received. Activating your plan…");
             try {
               const c = await fetch(`/api/laundry/public/autopay/${encodeURIComponent(id)}/confirm`, {
@@ -84,7 +97,7 @@ export function AutopayPage({ id }: { id: string }) {
               setNote(e instanceof Error ? e.message : "Paid, but activation failed. Call MyLaundry support.");
             } finally { setBusy(false); }
           },
-          onDismiss: () => { setBusy(false); setNote("Payment window closed. Nothing was charged — tap the button to try again."); },
+          onDismiss: () => { if (!paid) void checkAfterClose(); },
           onError: (m) => setNote(m),
         },
       );
