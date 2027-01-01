@@ -64,6 +64,7 @@ import com.dailyworks.apnalaundry.domain.LaundryMath
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
+import com.dailyworks.apnalaundry.domain.HomePickups
 import com.dailyworks.apnalaundry.domain.Order
 import com.dailyworks.apnalaundry.domain.OrderStatus
 import com.dailyworks.apnalaundry.domain.Route
@@ -93,6 +94,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
@@ -190,6 +192,11 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
     val results = remember(state.orders, state.customers, query, tabPickup) {
         if (query.isBlank()) emptyList() else searchResults(state, query, tabPickup)
     }
+    // "Home pickup" (Pickups tab): all dates, so the date strip folds away while it is on.
+    val homePickups = remember(state.orders) { HomePickups.byMonth(state.orders) }
+    val homeCount = homePickups.values.sumOf { it.size }
+    val homeOnly = tabPickup && filter == FILTER_HOME
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val typeQuery: (String) -> Unit = { v ->
         if (!searching && v.isNotBlank()) Analytics.orderSearchOpened()
         query = v
@@ -288,8 +295,12 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
             }
             TabRow(state, tabPickup, selDate) { tabPickup = it; filter = "all" }
             if (!compact) {
-                DateStrip(state, tabPickup, selDate) { selDate = it }
-                FilterTabs(state, tabPickup, selDate, filter) { filter = it }
+                if (!homeOnly) DateStrip(state, tabPickup, selDate) { selDate = it }
+                FilterTabs(state, tabPickup, selDate, filter, homeCount) {
+                    // Another list: start at its top.
+                    if (it != filter) scope.launch { listState.scrollToItem(0) }
+                    filter = it
+                }
             }
         }
 
@@ -337,6 +348,20 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
                         }
                     }
                     items(results, key = { "s${it.id}" }) { o -> OrderCard(state, o, tabPickup, false, { navigator.openOrder(o.id) }, { act(o) }, { active = ActiveSheet.Menu(o.id) }, { dial(context, o, state) }, showDate = true, actionModifier = actTarget(o)) }
+                    return@LazyColumn
+                }
+
+                if (homeOnly) {
+                    homePickups.forEach { (month, orders) ->
+                        item(key = "m$month") {
+                            val n = if (orders.size == 1) tr("{n} order", "n" to orders.size) else tr("{n} orders", "n" to orders.size)
+                            SectionLabel("${AppDate.month(orders.first().pickupDate)} · $n", modifier = Modifier.padding(top = 6.dp))
+                        }
+                        items(orders, key = { "h${it.id}" }) { o -> OrderCard(state, o, true, false, { navigator.openOrder(o.id) }, { act(o) }, { active = ActiveSheet.Menu(o.id) }, { dial(context, o, state) }, showDate = true, actionModifier = actTarget(o)) }
+                    }
+                    if (homePickups.isEmpty()) item(key = "nohome") {
+                        Text(tr("No pickups"), style = fig(16, FontWeight.Bold), textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(40.dp))
+                    }
                     return@LazyColumn
                 }
 
@@ -652,15 +677,18 @@ private fun DateStrip(state: LaundryState, pickup: Boolean, selDate: String, onP
     }
 }
 
+private const val FILTER_HOME = "home"
+
 @Composable
-private fun FilterTabs(state: LaundryState, pickup: Boolean, selDate: String, filter: String, onSelect: (String) -> Unit) {
-    val defs = if (pickup) listOf("all" to tr("All"), "created" to tr("To pick up"), "received" to tr("Received"), "cancelled" to tr("Cancelled"))
+private fun FilterTabs(state: LaundryState, pickup: Boolean, selDate: String, filter: String, homeCount: Int, onSelect: (String) -> Unit) {
+    // Home pickup sits second, in sight on a small phone; only for shops that collect from homes.
+    val defs = if (pickup) listOfNotNull("all" to tr("All"), if (homeCount > 0 || filter == FILTER_HOME) FILTER_HOME to tr("Home pickup") else null, "created" to tr("To pick up"), "received" to tr("Received"), "cancelled" to tr("Cancelled"))
     else listOf("all" to tr("All"), "notready" to tr("Not ready"), "ready" to tr("Ready"), "delivered" to tr("Delivered"))
     val day = dayOrders(state, selDate, pickup)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         defs.forEach { (key, label) ->
             val on = filter == key
-            val n = if (key == "all") day.count { it.status != OrderStatus.CANCELLED } else day.count { groupOf(it, pickup) == key }
+            val n = if (key == FILTER_HOME) homeCount else if (key == "all") day.count { it.status != OrderStatus.CANCELLED } else day.count { groupOf(it, pickup) == key }
             Column(Modifier.tap { onSelect(key) }.height(44.dp), verticalArrangement = Arrangement.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(label, style = fig(14, FontWeight.Bold, if (on) Tokens.Ink else Tokens.Muted))
