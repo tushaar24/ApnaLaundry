@@ -1448,7 +1448,7 @@
  "{amount} added to your wallet; {left} is left for the next customer.": "আপনার ওয়ালেটে {amount} যোগ করা হয়েছে; পরের গ্রাহকের জন্য {left} বাকি আছে।",
  "{amount} added. Wallet: {balance}": "{amount} যোগ করা হয়েছে। ওয়ালেট: {balance}",
  "{amount} advance": "{amount} অ্যাডভান্স",
- "{amount} advance used": "{amount} অ্যাডভান্স ব্যবহৃত হয়েছে",
+ "{amount} already paid": "{amount} আগেই পাওয়া গেছে",
  "{amount} baaki": "{amount} বাকি",
  "{amount} cash": "{amount} ক্যাশ",
  "{amount} due": "{amount} বাকি",

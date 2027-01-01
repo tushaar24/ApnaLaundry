@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import * as AppDate from "@/core/appdate";
 import { rupees } from "@/core/money";
 import { gstInclusiveLine, gstRowLabel, gstRowValue } from "@/domain/gst";
-import { gstOf } from "@/domain/laundryMath";
+import { gstOf, paidShown } from "@/domain/laundryMath";
 import type { Order } from "@/domain/models";
 import * as Sel from "@/domain/selectors";
 import * as Repo from "@/data/repository";
@@ -28,11 +28,11 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   );
 }
 
-function paymentText(o: Order, amt: number): string {
+function paymentText(o: Order, amt: number, paid: number): string {
   if (o.status === "DELIVERED") {
-    const k = amt - o.paid;
+    const k = amt - paid;
     if (k <= 0) return `Paid ${rupees(amt)}`;
-    if (o.paid > 0) return `Paid ${rupees(o.paid)} · ${rupees(k)} went to khata`;
+    if (paid > 0) return `Paid ${rupees(paid)} · ${rupees(k)} went to khata`;
     return `${rupees(amt)} went to khata`;
   }
   if (o.lines.length === 0) return "Bill after clothes are counted";
@@ -200,10 +200,10 @@ function OrderDetailScreen({ orderId }: { orderId: number }) {
                 <span
                   className={cls(
                     "text-[13px] font-semibold",
-                    o.status === "DELIVERED" && o.paid < amt ? "text-orangetext" : "text-bluetext",
+                    o.status === "DELIVERED" && paidShown(o, state.ledger, state.orders) < amt ? "text-orangetext" : "text-bluetext",
                   )}
                 >
-                  {paymentText(o, amt)}
+                  {paymentText(o, amt, paidShown(o, state.ledger, state.orders))}
                 </span>
               </div>
             </AppCard>
