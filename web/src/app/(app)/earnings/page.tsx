@@ -391,6 +391,11 @@ function PaymentRow({
       what = `Paid before delivery · #${no}`;
       break;
     case "DELIVER": {
+      // Moved back after it was delivered: the money stays with the order, nothing is in the khata yet.
+      if (o && o.status !== "DELIVERED") {
+        what = `Paid before delivery · #${no}`;
+        break;
+      }
       const khata = o ? amtOf(o) - o.paid : 0;
       what = `Order #${no} delivered` + (khata > 0 ? ` · ${hidden ? "₹ ••••" : rupees(khata)} to khata` : "");
       break;

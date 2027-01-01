@@ -51,6 +51,7 @@ import com.dailyworks.apnalaundry.domain.EarningsMath
 import com.dailyworks.apnalaundry.domain.LaundryMath
 import com.dailyworks.apnalaundry.domain.LedgerEntry
 import com.dailyworks.apnalaundry.domain.LedgerKind
+import com.dailyworks.apnalaundry.domain.OrderStatus
 import com.dailyworks.apnalaundry.domain.PayMethod
 import com.dailyworks.apnalaundry.domain.PayTag
 import com.dailyworks.apnalaundry.ui.Selectors
@@ -478,7 +479,8 @@ private fun PaymentRow(state: com.dailyworks.apnalaundry.domain.LaundryState, e:
     val no = o?.no() ?: e.ref // the number on the bill
     val what = when (e.tag) {
         PayTag.PRE -> tr("Paid before delivery · #{no}", "no" to no)
-        PayTag.DELIVER -> {
+        // Moved back after it was delivered: the money stays with the order, nothing is in the khata yet.
+        PayTag.DELIVER -> if (o != null && o.status != OrderStatus.DELIVERED) tr("Paid before delivery · #{no}", "no" to no) else {
             val khata = if (o != null) LaundryMath.amtOf(o) - o.paid else 0
             if (khata > 0) tr("Order #{no} delivered · {amount} to khata", "no" to no, "amount" to (if (hidden) "₹ ••••" else Money.rupees(khata)))
             else tr("Order #{no} delivered", "no" to no)
