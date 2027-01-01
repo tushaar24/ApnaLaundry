@@ -252,7 +252,7 @@ class AssistantTools(
                 d.isNotBlank() && d >= lo && d <= hi
             }
         }
-        if (a.bool("unpaid") == true) list = list.filter { LaundryMath.amtOf(it) - maxOf(it.paid, it.pre) > 0 && it.status != OrderStatus.CANCELLED }
+        if (a.bool("unpaid") == true) list = list.filter { LaundryMath.amtOf(it) - LaundryMath.paidNow(it, st.ledger, st.orders) > 0 && it.status != OrderStatus.CANCELLED }
         if (a.bool("bill_not_sent") == true) list = list.filter { !it.billSent && it.lines.isNotEmpty() && it.status != OrderStatus.CANCELLED }
         val all = list.sortedByDescending { it.id }.toList()
         val limit = (a.int("limit") ?: 15).coerceIn(1, 25)
@@ -268,7 +268,7 @@ class AssistantTools(
         val o = orderArg(a) ?: return err("No order with that number")
         val c = Selectors.customer(st, o.custId)
         val total = LaundryMath.amtOf(o)
-        val paid = if (o.status == OrderStatus.DELIVERED) o.paid else o.pre
+        val paid = LaundryMath.paidNow(o, st.ledger, st.orders)
         return ok {
             put("order_no", o.no())
             put("customer", c.name); put("customer_id", c.id); put("phone", c.phone)
@@ -578,7 +578,7 @@ class AssistantTools(
         val bal = LaundryMath.balance(c.id, st.ledger, st.orders)
         val full = when {
             o != null && open -> LaundryMath.amtOf(o) - o.pre
-            o != null -> LaundryMath.amtOf(o) - o.paid // delivered with some left
+            o != null -> LaundryMath.amtOf(o) - LaundryMath.paidNow(o, st.ledger, st.orders) // delivered with some left
             else -> bal
         }
         val amount = if (a.bool("paid_full") == true) full else a.int("amount")
@@ -915,7 +915,7 @@ class AssistantTools(
 
     private fun orderBrief(o: Order): JsonObject = buildJsonObject {
         val total = LaundryMath.amtOf(o)
-        val paid = if (o.status == OrderStatus.DELIVERED) o.paid else o.pre
+        val paid = LaundryMath.paidNow(o, st.ledger, st.orders)
         put("order_no", o.no())
         put("customer", Selectors.customer(st, o.custId).name)
         put("status", statusWord(o.status))

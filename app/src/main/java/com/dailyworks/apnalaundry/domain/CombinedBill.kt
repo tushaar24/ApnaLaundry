@@ -36,25 +36,9 @@ object CombinedBill {
             .filter { it.custId == custId && it.status != OrderStatus.CANCELLED && it.lines.isNotEmpty() }
             .sortedWith(compareByDescending<Order> { it.pickupDate }.thenByDescending { it.id })
 
-    /**
-     * What is paid of each of the customer's orders (by order id). First what was paid on the order itself:
-     * collected once delivered, else the advance so far, never above the total. Then the money that came into
-     * the khata without an order pays the oldest orders first. So a bill never asks for more than the customer
-     * owes in all, and two bills together neither (1 Jan 2027: two orders of ₹375, ₹250 received in the khata,
-     * and the QR asked for ₹375). Port twin: paidByOrder in the backend's laundry-combined-bill.js.
-     */
-    fun paidByOrder(state: LaundryState, custId: String): Map<Int, Int> {
-        val all = ordersOf(state, custId).reversed() // oldest first
-        val paid = all.associate { o -> o.id to minOf(LaundryMath.amtOf(o), if (o.status == OrderStatus.DELIVERED) o.paid else o.pre) }.toMutableMap()
-        var khata = all.sumOf { LaundryMath.amtOf(it) - paid.getValue(it.id) } - LaundryMath.balance(custId, state.ledger, state.orders)
-        for (o in all) {
-            if (khata <= 0) break
-            val more = minOf(khata, LaundryMath.amtOf(o) - paid.getValue(o.id))
-            paid[o.id] = paid.getValue(o.id) + more
-            khata -= more
-        }
-        return paid
-    }
+    /** What is paid of each of the customer's orders, khata money included (by order id). Port twin: the backend's laundry-combined-bill.js. */
+    fun paidByOrder(state: LaundryState, custId: String): Map<Int, Int> =
+        LaundryMath.paidByOrder(custId, state.ledger, state.orders)
 
     /** Inclusive ISO [from, to] a chip covers, as of [today]. */
     fun range(preset: Preset, today: String, from: String = "", to: String = ""): Pair<String, String> {
