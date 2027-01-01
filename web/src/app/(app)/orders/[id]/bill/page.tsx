@@ -149,6 +149,22 @@ function BillScreen({ orderId }: { orderId: number }) {
           </span>
         </div>
 
+        {/* the clothes' tags, on a printer joined to this computer */}
+        {o.lines.length > 0 && o.status !== "CANCELLED" ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-bold text-muted">Tags</span>
+            <OutlineButton
+              h={50}
+              className="w-full"
+              border="var(--color-cardborder)"
+              fg="var(--color-ink)"
+              onClick={() => setActive({ kind: "printTags", orderId: o.id, from: "bill" })}
+            >
+              Print tags
+            </OutlineButton>
+          </div>
+        ) : null}
+
         {/* paying now */}
         {isOpen(o) && due > 0 ? (
           <AppCard>

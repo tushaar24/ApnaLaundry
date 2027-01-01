@@ -242,6 +242,17 @@ function OrderDetailScreen({ orderId }: { orderId: number }) {
                 </PrimaryButton>
               )}
             </div>
+            {!cancelled ? (
+              <OutlineButton
+                h={48}
+                className="w-full"
+                border="var(--color-cardborder)"
+                fg="var(--color-ink)"
+                onClick={() => setActive({ kind: "printTags", orderId: o.id, from: "order_detail" })}
+              >
+                Print tags
+              </OutlineButton>
+            ) : null}
           </>
         ) : (
           <div className="w-full rounded-xl bg-card p-3.5">
