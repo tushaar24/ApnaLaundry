@@ -70,7 +70,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.pm.PackageManager
 import android.Manifest
-import kotlin.math.max
 
 @Composable
 fun CustomerFormSheet(state: LaundryState, form: ActiveSheet.CustomerForm, vm: ShopViewModel, onDismiss: () -> Unit) {
@@ -431,14 +430,15 @@ fun ReceivePaymentSheet(state: LaundryState, custId: String, vm: ShopViewModel, 
 @Composable
 fun AddOldBaakiSheet(state: LaundryState, custId: String, vm: ShopViewModel, onDismiss: () -> Unit) {
     val c = Selectors.customer(state, custId)
-    val bal = max(0, Selectors.balance(state, custId))
+    val bal = Selectors.balance(state, custId) // minus = advance: old khata is paid from it first
+    fun khata(b: Int) = if (b < 0) tr("{amount} advance", "amount" to Money.rupees(b)) else Money.rupees(b)
     var amt by remember { mutableStateOf("") }
     val got = amt.toIntOrNull() ?: 0
     AppBottomSheet(title = tr("Add old khata"), subtitle = tr("Money {name} owed you before you started using the app", "name" to Selectors.firstName(c.name)), onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             FieldBox(amt, { amt = it.filter { ch -> ch.isDigit() }.take(6) }, prefix = "₹", height = 56.dp, keyboardType = KeyboardType.Number, textStyle = bric(22, FontWeight.Bold))
             Box(Modifier.fillMaxWidth().rounded(12.dp).background(Tokens.Bg).padding(14.dp)) {
-                Text(if (amt.isEmpty()) tr("Khata now: {amount}", "amount" to Money.rupees(bal)) else tr("Khata will become {amount}", "amount" to Money.rupees(bal + got)), style = fig(14, FontWeight.SemiBold, Tokens.InkSecondary))
+                Text(if (amt.isEmpty()) tr("Khata now: {amount}", "amount" to khata(bal)) else tr("Khata will become {amount}", "amount" to khata(bal + got)), style = fig(14, FontWeight.SemiBold, Tokens.InkSecondary))
             }
             PrimaryButton(tr("Add old khata"), enabled = got > 0, height = 56.dp) { vm.addOldBaaki(custId, got); onDismiss() }
         }

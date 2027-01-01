@@ -170,7 +170,7 @@ export function upiLink(upiId: string, shopName: string, amount: number, note: s
 }
 
 /** upi://pay link the bill's QR encodes. */
-export function upiPayload(upiId: string, shopName: string, amount: number, billNo: number): string {
+export function upiPayload(upiId: string, shopName: string, amount: number, billNo: string): string {
   return upiLink(upiId, shopName, amount, `Bill ${billNo}`);
 }
 

@@ -243,7 +243,7 @@ data class BillReceipt(
                 gstNote = if (gst.on && gst.mode == Gst.INCL) Gst.billNote(gst) else "",
                 payStatus = if (sample) "" else payStatus(paid, total),
                 upi = if (toPay > 0 && BillDetails.isUpiValid(shop.upiId)) {
-                    Upi(shop.upiId, BillDetails.upiPayload(shop.upiId, shop.name, toPay, o.id), Money.rupees(toPay))
+                    Upi(shop.upiId, BillDetails.upiPayload(shop.upiId, shop.name, toPay, o.no()), Money.rupees(toPay))
                 } else null,
                 terms = BillDetails.termLines(shop.terms, shop.termsCustom),
                 orderNo = o.no(),

@@ -1173,7 +1173,7 @@
  "They'll be ready by {date}.": "{date} కల్లా రెడీ అవుతాయి.",
  "Thinking": "ఆలోచిస్తోంది",
  "This bill": "ఈ బిల్లు",
- "This bill (after {amount} paid)": "ఈ బిల్లు (₹{amount} చెల్లించిన తర్వాత)",
+ "This bill (after {amount} paid)": "ఈ బిల్లు ({amount} చెల్లించిన తర్వాత)",
  "This customer was deleted": "ఈ కస్టమర్ డిలీట్ చేయబడ్డారు",
  "This does not look like a GSTIN — please check it": "ఇది GSTIN లాగా లేదు — దయచేసి చెక్ చేయండి",
  "This entry belongs to an order — edit or delete the order instead": "ఈ ఎంట్రీ ఒక ఆర్డర్‌కు చెందినది — బదులుగా ఆర్డర్‌ను ఎడిట్ లేదా డిలీట్ చేయండి",

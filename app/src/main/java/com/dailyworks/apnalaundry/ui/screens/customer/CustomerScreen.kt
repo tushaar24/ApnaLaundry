@@ -248,7 +248,7 @@ private fun khataRows(state: com.dailyworks.apnalaundry.domain.LaundryState, cus
             LedgerKind.ADJ -> { isAdd = e.amt > 0; run += e.amt; title = tr("Bill changed · Order #{no}", "no" to (Selectors.order(state, e.ref ?: -1)?.no() ?: e.ref)); sub = tr("{date} · order edited after delivery", "date" to whenStr) }
             LedgerKind.GOT -> {
                 run -= e.amt
-                title = if (e.tag == PayTag.PRE) tr("Paid for order #{no} · {method}", "no" to e.ref, "method" to methodName(e.method)) else tr("Got {amount} · {method}", "amount" to Money.rupees(e.amt), "method" to methodName(e.method))
+                title = if (e.tag == PayTag.PRE) tr("Paid for order #{no} · {method}", "no" to (e.ref?.let { Selectors.order(state, it)?.no() } ?: e.ref), "method" to methodName(e.method)) else tr("Got {amount} · {method}", "amount" to Money.rupees(e.amt), "method" to methodName(e.method))
                 sub = whenStr + (if (e.toAdv > 0) " · " + tr("{amount} kept as advance", "amount" to Money.rupees(e.toAdv)) else "")
             }
         }

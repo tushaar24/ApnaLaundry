@@ -174,7 +174,7 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
                     PrimaryButton(actLabel, height = 56.dp) { onAct() }
                 } else if (o.status == OrderStatus.DELIVERED) {
                     Box(Modifier.fillMaxWidth().rounded(12.dp).background(Tokens.BlueLight).tap { active = ActiveSheet.ChangeStatus(o.id) }.padding(14.dp)) {
-                        Text(if (o.doneAt.isNotBlank()) tr("Delivered · {date} · tap to change", "date" to o.doneAt) else tr("Delivered · tap to change"), style = fig(14, FontWeight.SemiBold, Tokens.BlueText))
+                        Text(if (o.doneAt.isNotBlank()) tr("Delivered · {date} · tap to change", "date" to listOf(if (o.doneDate.isNotBlank()) AppDate.plain(o.doneDate) else "", o.doneAt).filter { it.isNotBlank() }.joinToString(" · ")) else tr("Delivered · tap to change"), style = fig(14, FontWeight.SemiBold, Tokens.BlueText))
                     }
                 }
 
@@ -185,8 +185,8 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
                             o.lines.forEach { l ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (l.kg > 0) Selectors.weightLabel(l) else "${l.itemName} × ${l.qty}", style = fig(15, FontWeight.SemiBold))
-                                        Text(
+                                        Text(if (l.kg > 0) Selectors.weightLabel(l) else Selectors.pieceLabel(l), style = fig(15, FontWeight.SemiBold))
+                                        if (!l.isQuick) Text(
                                             if (l.kg > 0) Selectors.clothesList(l).ifEmpty { l.serviceName } else tr("{service} · {price} each", "service" to l.serviceName, "price" to "₹${l.price}"),
                                             style = fig(12, color = Tokens.Muted),
                                         )
@@ -276,6 +276,7 @@ private fun paymentText(o: com.dailyworks.apnalaundry.domain.Order, amt: Int, pa
     }
     o.lines.isEmpty() -> tr("Bill after clothes are counted")
     o.pre >= amt -> tr("Paid in advance")
+    o.pre > 0 -> tr("Paid {amount}", "amount" to Money.rupees(o.pre)) + " · " + tr("{amount} more to collect", "amount" to Money.rupees(amt - o.pre))
     else -> tr("To be paid at delivery")
 }
 

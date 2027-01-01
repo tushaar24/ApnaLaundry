@@ -383,15 +383,21 @@ function PaymentRow({
   state, e, hidden, onClick,
 }: { state: LaundryState; e: LedgerEntry; hidden: boolean; onClick: () => void }) {
   const c = Sel.customer(state, e.custId);
+  const o = e.ref != null ? Sel.order(state, e.ref) : undefined;
+  const no = o ? Sel.orderNo(o) : e.ref; // the number on the bill
   let what: string;
   switch (e.tag) {
     case "PRE":
-      what = `Paid before delivery · #${e.ref}`;
+      what = `Paid before delivery · #${no}`;
       break;
     case "DELIVER": {
-      const o = e.ref != null ? Sel.order(state, e.ref) : undefined;
+      // Moved back after it was delivered: the money stays with the order, nothing is in the khata yet.
+      if (o && o.status !== "DELIVERED") {
+        what = `Paid before delivery · #${no}`;
+        break;
+      }
       const khata = o ? amtOf(o) - o.paid : 0;
-      what = `Order #${e.ref} delivered` + (khata > 0 ? ` · ${hidden ? "₹ ••••" : rupees(khata)} to khata` : "");
+      what = `Order #${no} delivered` + (khata > 0 ? ` · ${hidden ? "₹ ••••" : rupees(khata)} to khata` : "");
       break;
     }
     case "RECEIVE":

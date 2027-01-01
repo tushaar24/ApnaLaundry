@@ -344,8 +344,9 @@ class LaundryRepository(
         if (next == OrderStatus.READY && deliveryDate.isNotBlank()) counted = counted.copy(deliveryDate = deliveryDate, ddAuto = false)
         putOrder(counted.toEntity())
         Analytics.clothesCounted(orderId, next.name, total)
-        val msg = if (next == OrderStatus.READY) tr("Marked ready · {name} · bill of {amount} made — send it from the order", "name" to nm, "amount" to money(total))
-        else tr("Picked up · bill of {amount} made — send it from the order", "amount" to money(total))
+        val bill = LaundryMath.amtOf(counted) // with express, charges, discount and GST
+        val msg = if (next == OrderStatus.READY) tr("Marked ready · {name} · bill of {amount} made — send it from the order", "name" to nm, "amount" to money(bill))
+        else tr("Picked up · bill of {amount} made — send it from the order", "amount" to money(bill))
         return CmdResult(msg, undo, statusWa(st, counted))
     }
 

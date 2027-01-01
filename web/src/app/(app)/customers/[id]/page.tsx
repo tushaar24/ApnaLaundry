@@ -58,14 +58,15 @@ function khataRows(state: LaundryState, custId: string): KhataRow[] {
     let settled = false; // a bill paid in full before delivery
     let title = "";
     let sub = "";
+    const o = e.ref != null ? Sel.order(state, e.ref) : undefined;
+    const no = o ? Sel.orderNo(o) : e.ref; // the number on the bill
     switch (e.kind) {
       case "BILL": {
         isAdd = true;
         run += e.amt;
         const paid = paidBeforeBill(e, state.ledger, state.orders);
         settled = paid >= e.amt;
-        const o = e.ref != null ? Sel.order(state, e.ref) : undefined;
-        title = `Bill · Order #${e.ref}`;
+        title = `Bill · Order #${no}`;
         const desc = e.note !== "" ? e.note : o ? `${Sel.itemsLabel(o)} · ${Sel.svcLabel(o)}` : "";
         sub =
           whenStr +
@@ -82,12 +83,12 @@ function khataRows(state: LaundryState, custId: string): KhataRow[] {
       case "ADJ":
         isAdd = e.amt > 0;
         run += e.amt;
-        title = `Bill changed · Order #${e.ref}`;
+        title = `Bill changed · Order #${no}`;
         sub = `${whenStr} · order edited after delivery`;
         break;
       case "GOT": {
         run -= e.amt;
-        title = e.tag === "PRE" ? `Paid for order #${e.ref} · ${methodName(e.method)}` : `Got ${rupees(e.amt)} · ${methodName(e.method)}`;
+        title = e.tag === "PRE" ? `Paid for order #${no} · ${methodName(e.method)}` : `Got ${rupees(e.amt)} · ${methodName(e.method)}`;
         sub = whenStr + (e.toAdv > 0 ? ` · ${rupees(e.toAdv)} kept as advance` : "");
         break;
       }

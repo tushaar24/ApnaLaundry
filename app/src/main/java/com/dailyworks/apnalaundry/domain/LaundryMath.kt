@@ -15,7 +15,7 @@ object LaundryMath {
     fun clothesOf(o: Order): Int = o.lines.sumOf { it.amt }
 
     /** The amount GST applies to: clothes + express + fee − discount. */
-    fun baseOf(o: Order): Int = clothesOf(o) + (if (o.express) o.exAmt else 0) + o.fee - o.discount
+    fun baseOf(o: Order): Int = max(0, clothesOf(o) + (if (o.express) o.exAmt else 0) + o.fee - o.discount)
 
     /** The order's GST breakdown (none for orders from before GST, or with GST off). */
     fun gstOf(o: Order): Gst.Breakdown = Gst.calc(baseOf(o), o.gstOn, o.gstPct, o.gstMode)
@@ -63,11 +63,23 @@ object LaundryMath {
     fun isOpen(o: Order): Boolean = o.status != OrderStatus.DELIVERED && o.status != OrderStatus.CANCELLED
 
     /**
+     * The part of a payment that paid its own order: all of a payment before delivery, and what a
+     * payment at delivery put on the bill. The second counts as paid in advance once the order is moved
+     * back from Delivered (`order.pre`), so it must not be taken for khata money as well.
+     */
+    fun paidOnOrder(e: LedgerEntry): Int = when {
+        e.kind != LedgerKind.GOT || e.ref == null -> 0
+        e.tag == PayTag.PRE -> e.amt
+        e.tag == PayTag.DELIVER -> min(e.cover, e.amt)
+        else -> 0
+    }
+
+    /**
      * Khata balance for a customer.
      * balance = Σ bills + Σ old baaki + Σ bill changes + Σ open orders − Σ payments.
      * An open order counts at its current total from the moment it is created; on
      * delivery it is replaced by its `BILL` entry. `exceptOrder` leaves one open
-     * order and its prepayments out (the "old" side of a delivery).
+     * order and what was paid on it ([paidOnOrder]) out (the "old" side of a delivery).
      */
     fun balance(custId: String, ledger: List<LedgerEntry>, orders: List<Order>, exceptOrder: Int? = null): Int {
         var b = 0
@@ -76,8 +88,7 @@ object LaundryMath {
             when (e.kind) {
                 LedgerKind.BILL, LedgerKind.OLD, LedgerKind.ADJ -> b += e.amt
                 LedgerKind.GOT -> {
-                    if (e.tag == PayTag.PRE && exceptOrder != null && e.ref == exceptOrder) continue
-                    b -= e.amt
+                    b -= e.amt - (if (exceptOrder != null && e.ref == exceptOrder) paidOnOrder(e) else 0)
                 }
             }
         }
@@ -102,17 +113,19 @@ object LaundryMath {
         for (e in mine) {
             if (!before(e)) continue
             if (e.kind != LedgerKind.GOT) { run += e.amt; continue }
-            // A payment at a delivery that was taken back is "paid in advance" too (reverseDelivery): its cover.
-            val onIt = when { e.ref == null -> 0; e.tag == PayTag.PRE -> e.amt; else -> e.cover }
-            val apart = if (e.ref == bill.ref) !ownPrepaid else e.ref in later || e.ref in open
-            run -= if (apart) e.amt - onIt else e.amt
+            val elsewhere = if (e.ref == bill.ref) !ownPrepaid else e.ref in later || e.ref in open
+            run -= e.amt - (if (elsewhere) paidOnOrder(e) else 0)
         }
         return max(0, -run)
     }
 
     /** How much of [bill] was paid before the order was delivered, for its khata row. Port twin: web paidBeforeBill. */
     fun paidBeforeBill(bill: LedgerEntry, ledger: List<LedgerEntry>, orders: List<Order>): Int {
-        val onOrder = ledger.filter { it.custId == bill.custId && it.kind == LedgerKind.GOT && it.tag == PayTag.PRE && it.ref != null && it.ref == bill.ref }.sumOf { it.amt }
+        // A payment at delivery counts only when it is older than the bill: the order was delivered before and moved back.
+        val onOrder = ledger.filter {
+            it.custId == bill.custId && it.ref != null && it.ref == bill.ref &&
+                (it.tag == PayTag.PRE || it.date < bill.date || (it.date == bill.date && it.ts < bill.ts))
+        }.sumOf(::paidOnOrder)
         return min(bill.amt, max(onOrder, creditBefore(bill, ledger, orders, ownPrepaid = true)))
     }
 

@@ -12,7 +12,7 @@ export function clothesOf(o: Pick<Order, "lines">): number {
 
 /** The amount GST applies to: clothes + express + fee − discount. */
 export function baseOf(o: Pick<Order, "lines" | "express" | "exAmt" | "fee" | "discount">): number {
-  return clothesOf(o) + (o.express ? o.exAmt : 0) + o.fee - o.discount;
+  return Math.max(0, clothesOf(o) + (o.express ? o.exAmt : 0) + o.fee - o.discount);
 }
 
 /** What `gstOf` / `amtOf` need — the GST fields are optional so a bill payload from an older server still works. */
@@ -75,11 +75,20 @@ export function isOpen(o: Order): boolean {
 }
 
 /**
+ * The part of a payment that paid its own order: all of a payment before delivery, and what a payment
+ * at delivery put on the bill (paid in advance once the order is moved back). Port of LaundryMath.paidOnOrder.
+ */
+export function paidOnOrder(e: LedgerEntry): number {
+  if (e.kind !== "GOT" || e.ref == null) return 0;
+  return e.tag === "PRE" ? e.amt : e.tag === "DELIVER" ? Math.min(e.cover, e.amt) : 0;
+}
+
+/**
  * Khata balance for a customer.
  * balance = Σ bills + Σ old baaki + Σ bill changes + Σ open orders − Σ payments.
  * An open order counts at its current total from the moment it is created; on
  * delivery it is replaced by its `BILL` entry. `exceptOrder` leaves one open
- * order and its prepayments out (the "old" side of a delivery).
+ * order and what was paid on it (`paidOnOrder`) out (the "old" side of a delivery).
  */
 export function balance(custId: string, ledger: LedgerEntry[], orders: Order[], exceptOrder?: number): number {
   let b = 0;
@@ -89,8 +98,7 @@ export function balance(custId: string, ledger: LedgerEntry[], orders: Order[], 
       b += e.amt;
     } else {
       // GOT
-      if (e.tag === "PRE" && e.ref === exceptOrder) continue;
-      b -= e.amt;
+      b -= e.amt - (exceptOrder !== undefined && e.ref === exceptOrder ? paidOnOrder(e) : 0);
     }
   }
   for (const o of orders) {
@@ -109,10 +117,8 @@ function creditBefore(bill: LedgerEntry, ledger: LedgerEntry[], orders: Order[],
   for (const e of mine) {
     if (!before(e)) continue;
     if (e.kind !== "GOT") { run += e.amt; continue; }
-    // A payment at a delivery that was taken back is "paid in advance" too: its cover.
-    const onIt = e.ref == null ? 0 : e.tag === "PRE" ? e.amt : e.cover;
-    const apart = e.ref != null && (e.ref === bill.ref ? !ownPrepaid : later.has(e.ref) || open.has(e.ref));
-    run -= apart ? e.amt - onIt : e.amt;
+    const elsewhere = e.ref != null && (e.ref === bill.ref ? !ownPrepaid : later.has(e.ref) || open.has(e.ref));
+    run -= e.amt - (elsewhere ? paidOnOrder(e) : 0);
   }
   return Math.max(0, -run);
 }
@@ -120,8 +126,10 @@ function creditBefore(bill: LedgerEntry, ledger: LedgerEntry[], orders: Order[],
 /** How much of `bill` was paid before the order was delivered, for its khata row. Port of LaundryMath.paidBeforeBill. */
 export function paidBeforeBill(bill: LedgerEntry, ledger: LedgerEntry[], orders: Order[]): number {
   const onOrder = ledger
-    .filter((e) => e.custId === bill.custId && e.kind === "GOT" && e.tag === "PRE" && e.ref != null && e.ref === bill.ref)
-    .reduce((s, e) => s + e.amt, 0);
+    .filter((e) => e.custId === bill.custId && e.ref != null && e.ref === bill.ref
+      // A payment at delivery counts only when it is older than the bill: the order was delivered before and moved back.
+      && (e.tag === "PRE" || e.date < bill.date || (e.date === bill.date && e.ts < bill.ts)))
+    .reduce((s, e) => s + paidOnOrder(e), 0);
   return Math.min(bill.amt, Math.max(onOrder, creditBefore(bill, ledger, orders, true)));
 }
 

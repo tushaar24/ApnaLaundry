@@ -97,7 +97,7 @@ function BillScreen({ orderId }: { orderId: number }) {
             {o.lines.map((l, i) => (
               <BillRow
                 key={i}
-                label={l.kg > 0 ? Sel.weightLabel(l) : `${l.itemName} × ${l.qty}`}
+                label={l.kg > 0 ? Sel.weightLabel(l) : Sel.pieceLabel(l)}
                 value={rupees(l.amt)}
               />
             ))}

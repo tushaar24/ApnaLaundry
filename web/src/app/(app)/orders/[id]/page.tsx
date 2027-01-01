@@ -37,6 +37,7 @@ function paymentText(o: Order, amt: number, paid: number): string {
   }
   if (o.lines.length === 0) return "Bill after clothes are counted";
   if (o.pre >= amt) return "Paid in advance";
+  if (o.pre > 0) return `Paid ${rupees(o.pre)} · ${rupees(amt - o.pre)} more to collect`;
   return "To be paid at delivery";
 }
 
@@ -166,7 +167,7 @@ function OrderDetailScreen({ orderId }: { orderId: number }) {
             className="w-full rounded-xl bg-bluelight p-3.5 text-left"
           >
             <span className="text-[14px] font-semibold text-bluetext">
-              Delivered{o.doneAt ? ` · ${o.doneAt}` : ""} · tap to change
+              {["Delivered", o.doneDate && AppDate.plain(o.doneDate), o.doneAt, "tap to change"].filter(Boolean).join(" · ")}
             </span>
           </button>
         ) : null}
@@ -180,12 +181,14 @@ function OrderDetailScreen({ orderId }: { orderId: number }) {
                   <div key={i} className="flex w-full justify-between gap-2">
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] font-semibold">
-                        {l.kg > 0 ? Sel.weightLabel(l) : `${l.itemName} × ${l.qty}`}
+                        {l.kg > 0 ? Sel.weightLabel(l) : Sel.pieceLabel(l)}
                       </span>
-                      <span className="text-[12px] text-muted">
-                        {l.serviceName}
-                        {l.kg > 0 ? "" : ` · ₹${l.price} each`}
-                      </span>
+                      {!l.isQuick && (
+                        <span className="text-[12px] text-muted">
+                          {l.serviceName}
+                          {l.kg > 0 ? "" : ` · ₹${l.price} each`}
+                        </span>
+                      )}
                     </span>
                     <span className="text-[15px] font-semibold">{rupees(l.amt)}</span>
                   </div>
