@@ -36,9 +36,25 @@ object CombinedBill {
             .filter { it.custId == custId && it.status != OrderStatus.CANCELLED && it.lines.isNotEmpty() }
             .sortedWith(compareByDescending<Order> { it.pickupDate }.thenByDescending { it.id })
 
-    /** Paid toward an order: what was collected once delivered, else the advance so far. Never above the total. */
-    fun paidOf(o: Order): Int =
-        minOf(LaundryMath.amtOf(o), if (o.status == OrderStatus.DELIVERED) o.paid else o.pre)
+    /**
+     * What is paid of each of the customer's orders (by order id). First what was paid on the order itself:
+     * collected once delivered, else the advance so far, never above the total. Then the money that came into
+     * the khata without an order pays the oldest orders first. So a bill never asks for more than the customer
+     * owes in all, and two bills together neither (1 Jan 2027: two orders of ₹375, ₹250 received in the khata,
+     * and the QR asked for ₹375). Port twin: paidByOrder in the backend's laundry-combined-bill.js.
+     */
+    fun paidByOrder(state: LaundryState, custId: String): Map<Int, Int> {
+        val all = ordersOf(state, custId).reversed() // oldest first
+        val paid = all.associate { o -> o.id to minOf(LaundryMath.amtOf(o), if (o.status == OrderStatus.DELIVERED) o.paid else o.pre) }.toMutableMap()
+        var khata = all.sumOf { LaundryMath.amtOf(it) - paid.getValue(it.id) } - LaundryMath.balance(custId, state.ledger, state.orders)
+        for (o in all) {
+            if (khata <= 0) break
+            val more = minOf(khata, LaundryMath.amtOf(o) - paid.getValue(o.id))
+            paid[o.id] = paid.getValue(o.id) + more
+            khata -= more
+        }
+        return paid
+    }
 
     /** Inclusive ISO [from, to] a chip covers, as of [today]. */
     fun range(preset: Preset, today: String, from: String = "", to: String = ""): Pair<String, String> {
@@ -60,17 +76,17 @@ object CombinedBill {
         val due: Int get() = total - paid
     }
 
-    fun totals(picked: List<Order>): Totals =
-        Totals(picked.sumOf { LaundryMath.amtOf(it) }, picked.sumOf { paidOf(it) })
+    /** [paid] = [paidByOrder]. */
+    fun totals(picked: List<Order>, paid: Map<Int, Int>): Totals =
+        Totals(picked.sumOf { LaundryMath.amtOf(it) }, picked.sumOf { paid[it.id] ?: 0 })
 
     enum class TagKind { PAID, DUE, OPEN }
 
     /** The small status tag on an order row: Paid (green), ₹200 due (orange), not delivered (blue). */
     data class Tag(val label: String, val kind: TagKind)
 
-    fun tag(o: Order): Tag {
+    fun tag(o: Order, paid: Int): Tag {
         val amt = LaundryMath.amtOf(o)
-        val paid = paidOf(o)
         return when {
             o.status != OrderStatus.DELIVERED -> Tag(
                 when {
@@ -182,16 +198,17 @@ object CombinedBill {
         val shop = state.shop
         val c = Selectors.customer(state, custId)
         val phone = c.phone.filter { it.isDigit() }.takeLast(10)
+        val paid = paidByOrder(state, custId)
         val rows = picked.sortedWith(compareBy<Order> { it.pickupDate }.thenBy { it.id }).map { o ->
             CombinedReceipt.Row(
                 title = "${dayMonth(o.pickupDate)} · #${o.no()}",
                 sub = "${Selectors.itemsLabel(o)} · ${Selectors.svcLabel(o)}",
                 amount = Money.rupees(LaundryMath.amtOf(o)),
-                tag = tag(o),
+                tag = tag(o, paid[o.id] ?: 0),
                 lines = if (showItems) itemLines(o) else emptyList(),
             )
         }
-        val t = totals(picked)
+        val t = totals(picked, paid)
         val due = maxOf(0, t.due)
         return CombinedReceipt(
             template = BillDetails.templateOrDefault(shop.billTemplate),

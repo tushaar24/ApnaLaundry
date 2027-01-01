@@ -111,7 +111,8 @@ fun CombinedBillScreen(shopVm: ShopViewModel, navigator: AppNavigator, custId: S
         ?: preset?.let { CombinedBill.pick(all, CombinedBill.range(it, today, from, to)) }
         ?: emptySet()
     val picked = all.filter { it.id in selected }
-    val totals = CombinedBill.totals(picked)
+    val paid = remember(state.orders, state.ledger, custId) { CombinedBill.paidByOrder(state, custId) }
+    val totals = CombinedBill.totals(picked, paid)
     // Printed on the bill, which stays English (it matches the bill's web page).
     val period = I18n.english { CombinedBill.period(preset, picked, today, from, to) }
 
@@ -140,7 +141,7 @@ fun CombinedBillScreen(shopVm: ShopViewModel, navigator: AppNavigator, custId: S
 
         if (!preview) {
             PickOrders(
-                all = all, selected = selected, picked = picked, nm = nm, preset = preset, from = from, to = to, today = today,
+                all = all, paid = paid, selected = selected, picked = picked, nm = nm, preset = preset, from = from, to = to, today = today,
                 onChip = ::pickChip,
                 // Either date re-ticks the range; the other date follows so From never passes To.
                 onFrom = { d ->
@@ -257,7 +258,7 @@ fun CombinedBillScreen(shopVm: ShopViewModel, navigator: AppNavigator, custId: S
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PickOrders(
-    all: List<Order>, selected: Set<Int>, picked: List<Order>, nm: String,
+    all: List<Order>, paid: Map<Int, Int>, selected: Set<Int>, picked: List<Order>, nm: String,
     preset: CombinedBill.Preset?, from: String, to: String, today: String,
     onChip: (CombinedBill.Preset) -> Unit, onFrom: (String) -> Unit, onTo: (String) -> Unit,
     onToggle: (Int) -> Unit, onAll: (Boolean) -> Unit,
@@ -317,7 +318,7 @@ private fun PickOrders(
                         style = fig(11, FontWeight.Bold, Tokens.Muted).copy(letterSpacing = 0.06.em),
                         modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 4.dp),
                     )
-                    orders.forEach { o -> OrderTickRow(o, on = o.id in selected) { onToggle(o.id) } }
+                    orders.forEach { o -> OrderTickRow(o, paid[o.id] ?: 0, on = o.id in selected) { onToggle(o.id) } }
                 }
             }
         }
@@ -326,8 +327,8 @@ private fun PickOrders(
 }
 
 @Composable
-private fun OrderTickRow(o: Order, on: Boolean, onToggle: () -> Unit) {
-    val tag = CombinedBill.tag(o)
+private fun OrderTickRow(o: Order, paid: Int, on: Boolean, onToggle: () -> Unit) {
+    val tag = CombinedBill.tag(o, paid)
     val (tagBg, tagFg) = when (tag.kind) {
         CombinedBill.TagKind.PAID -> Tokens.GreenLight to Tokens.GreenText
         CombinedBill.TagKind.DUE -> Tokens.OrangeLight to Tokens.OrangeText
