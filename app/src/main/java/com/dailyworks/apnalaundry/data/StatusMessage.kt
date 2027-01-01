@@ -32,7 +32,7 @@ object StatusMessage {
                     (if (o.deliveryDate.isNotBlank()) tr("They'll be ready by {date}.", "date" to AppDate.plain(o.deliveryDate)) else tr("We'll message you when they're ready."))
             OrderStatus.READY ->
                 tr("Hi {name}, your clothes are ready at *{shop}* (order #{no}).", "name" to first, "no" to no, "shop" to shopName) +
-                    (if (o.lines.isNotEmpty()) " " + tr("Total *{amount}*.", "amount" to Money.rupees(LaundryMath.amtOf(o))) else "") + " " +
+                    (if (o.lines.isNotEmpty()) " " + tr("Total *{amount}*.", "amount" to totalWords(o)) else "") + " " +
                     when {
                         // The owner's own words when they wrote some (Settings → Order ready message).
                         o.delivery != Route.HOME -> shop.readyLine.ifBlank { tr("You can collect them anytime.") }
@@ -41,6 +41,16 @@ object StatusMessage {
                     }
             OrderStatus.DELIVERED -> tr("Hi {name}, your order #{no} has been delivered. Thank you for choosing *{shop}*!", "name" to first, "no" to no, "shop" to shopName)
             OrderStatus.CANCELLED -> tr("Hi {name}, your order #{no} at *{shop}* has been cancelled.", "name" to first, "no" to no, "shop" to shopName)
+        }
+    }
+
+    /** "₹500", and what is left once some is paid: "₹500 · ₹300 to pay", "₹500 · Paid". Twins: web statusMessage.ts, the backend's readyAmount. */
+    private fun totalWords(o: Order): String {
+        val total = LaundryMath.amtOf(o)
+        return Money.rupees(total) + when {
+            o.pre <= 0 || total <= 0 -> ""
+            o.pre >= total -> " · " + tr("Paid")
+            else -> " · " + tr("{amount} to pay", "amount" to Money.rupees(total - o.pre))
         }
     }
 

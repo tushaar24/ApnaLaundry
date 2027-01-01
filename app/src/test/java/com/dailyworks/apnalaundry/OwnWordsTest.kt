@@ -1,11 +1,13 @@
 package com.dailyworks.apnalaundry
 
+import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.data.StatusMessage
 import com.dailyworks.apnalaundry.data.sync.toDto
 import com.dailyworks.apnalaundry.data.sync.toEntity
 import com.dailyworks.apnalaundry.data.toDomain
 import com.dailyworks.apnalaundry.data.local.ShopEntity
 import com.dailyworks.apnalaundry.domain.BillDetails
+import com.dailyworks.apnalaundry.domain.LaundryMath
 import com.dailyworks.apnalaundry.domain.OrderStatus
 import com.dailyworks.apnalaundry.domain.Route
 import com.dailyworks.apnalaundry.domain.SeedData
@@ -37,6 +39,14 @@ class OwnWordsTest {
         assertTrue(StatusMessage.text(shop, "Priya Sharma", ready).endsWith(" You can collect them anytime."))
         val own = StatusMessage.text(shop.copy(readyLine = "Please collect within 3 days."), "Priya Sharma", ready)
         assertTrue(own, own.startsWith("Hi Priya, your clothes are ready at *Laundry Express*") && own.endsWith("*. Please collect within 3 days."))
+    }
+
+    @Test fun theReadyMessageSaysWhatIsLeftToPay() {
+        val total = LaundryMath.amtOf(ready)
+        fun of(pre: Int) = StatusMessage.text(shop, "Priya", ready.copy(pre = pre))
+        assertTrue(of(0), "Total *${Money.rupees(total)}*." in of(0))
+        assertTrue(of(20), "Total *${Money.rupees(total)} · ${Money.rupees(total - 20)} to pay*." in of(20))
+        assertTrue(of(total), "Total *${Money.rupees(total)} · Paid*." in of(total))
     }
 
     @Test fun aHomeDeliveryStillSaysWhen() {
