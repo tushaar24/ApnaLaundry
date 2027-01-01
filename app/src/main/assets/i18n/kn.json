@@ -1446,7 +1446,7 @@
  "{amount} added to your wallet; {left} is left for the next customer.": "ನಿಮ್ಮ ವಾಲೆಟ್‌ಗೆ ₹{amount} ಸೇರಿಸಲಾಗಿದೆ; ಮುಂದಿನ ಗ್ರಾಹಕರಿಗೆ ₹{left} ಉಳಿದಿದೆ.",
  "{amount} added. Wallet: {balance}": "₹{amount} ಸೇರಿಸಲಾಗಿದೆ. ವಾಲೆಟ್: {balance}",
  "{amount} advance": "{amount} advance",
- "{amount} advance used": "{amount} ಅಡ್ವಾನ್ಸ್ ಬಳಕೆಯಾಗಿದೆ",
+ "{amount} already paid": "{amount} ಈಗಾಗಲೇ ಪಾವತಿಸಲಾಗಿದೆ",
  "{amount} baaki": "{amount} ಬಾಕಿ",
  "{amount} cash": "{amount} cash",
  "{amount} due": "{amount} ಬಾಕಿ",
