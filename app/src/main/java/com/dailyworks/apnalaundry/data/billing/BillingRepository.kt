@@ -4,6 +4,7 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.data.Prefs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Billing data access for the paywall: create the subscription, read status, and
@@ -64,4 +65,22 @@ class BillingRepository(private val api: BillingApi, private val prefs: Prefs) {
         }
         return runCatching { status() }.getOrNull()
     }
+
+    /** Checkout closed without a success: did the money arrive all the same? See [activeWithin]. */
+    suspend fun activeAfterCheckout(): BillingStatus? = activeWithin { status() }
 }
+
+/**
+ * The status once the plan is active, or null when it isn't within [timeoutMs]. Razorpay Checkout can report
+ * "cancelled" for a payment that arrived (13 shops, Oct-Dec 2026; the server had the plan at most 6 s later),
+ * so only the server's answer may say that a payment failed. The limit holds for a hanging request too.
+ */
+internal suspend fun activeWithin(timeoutMs: Long = 10_000, intervalMs: Long = 2_000, fetch: suspend () -> BillingStatus): BillingStatus? =
+    withTimeoutOrNull(timeoutMs) {
+        var active: BillingStatus? = null
+        while (active == null) {
+            active = runCatching { fetch() }.getOrNull()?.takeIf { it.hasActiveSubscription }
+            if (active == null) delay(intervalMs)
+        }
+        active
+    }

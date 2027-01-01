@@ -190,7 +190,7 @@ fun PaywallScreen(
     // monthly price (Vishal's report, 14 Dec 2026), so the line now says it is the yearly plan's.
     val perMonth = yearlyPerMonthPaise(ui.annualAmount)
     val saveVsMonthly = ui.monthlyAmount * 12 - ui.annualAmount
-    val offer = ui.stage != PaywallStage.DONE && ui.stage != PaywallStage.WAITING && !ui.hasActive
+    val offer = ui.stage == PaywallStage.PLANS && !ui.hasActive
 
     // "Paywall Shown" once the plans are on screen: status known, no active plan.
     val laundry: LaundryRepository = koinInject()
@@ -218,6 +218,8 @@ fun PaywallScreen(
             !hardGate && ui.status == null -> if (ui.failed) CheckFailed(onRetry = vm::refresh) else ShopLoader()
 
             ui.stage == PaywallStage.WAITING -> WaitingView(onBack = { vm.backToPlans() })
+
+            ui.stage == PaywallStage.CHECKING -> CheckingView()
 
             // Already subscribed (e.g. opened from Settings): show the plan, not
             // a Pay button — Checkout can't re-authorize an active subscription.
@@ -370,7 +372,8 @@ fun PaywallScreen(
 }
 
 /**
- * Shown when Razorpay Checkout comes back unpaid (failed, cancelled or Back).
+ * Shown when Razorpay Checkout comes back unpaid (failed, cancelled or Back) and the server has
+ * no payment either. It never says that nothing was charged: we can't know that.
  * After a failed Yearly attempt it recommends the smaller Monthly plan when the
  * paywall offers it (mirror of the web paywall's retry sheet).
  */
@@ -382,7 +385,7 @@ private fun RetrySheet(
     val trial = rupees(trialAmount)
     AppBottomSheet(
         title = when {
-            !hasTrial -> tr("Your payment didn't go through")
+            !hasTrial -> tr("We haven't received your payment")
             trialDays == 1 -> tr("Your 1 free day is waiting")
             else -> tr("Your {n} free days are waiting", "n" to trialDays)
         },
@@ -396,8 +399,8 @@ private fun RetrySheet(
     ) {
         Column {
             Text(
-                if (hasTrial) tr("The {amount} didn't go through, so nothing was charged. Try once more — the {amount} is refunded instantly and the full app opens right away.", "amount" to trial)
-                else tr("Nothing was charged. Try once more and the full app opens right away."),
+                if (hasTrial) tr("We haven't received the {amount}. If it left your account, don't pay again. Message us below. If not, try once more: the {amount} is refunded instantly and the full app opens right away.", "amount" to trial)
+                else tr("If money left your account, don't pay again. Message us below. If not, try once more and the full app opens right away."),
                 style = fig(15, FontWeight.Normal, Tokens.Muted),
             )
             if (plan == PaywallPlan.ANNUAL && monthlyOffered) {
@@ -431,6 +434,7 @@ private fun RetrySheet(
                 Spacer(Modifier.height(20.dp))
                 PrimaryButton(text = tr("Try again"), enabled = !busy) { onRetry(plan) }
             }
+            NeedHelpLink(from = "payment_retry", color = Tokens.Blue, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -511,6 +515,22 @@ private fun WaitingView(onBack: () -> Unit) {
             style = fig(14, FontWeight.Bold, Tokens.Blue),
             modifier = Modifier.tap(onClick = onBack).padding(horizontal = 12.dp, vertical = 14.dp),
         )
+    }
+}
+
+/** Checkout closed without a success; the server is asked before we say anything about the payment. */
+@Composable
+private fun CheckingView() {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator(color = Tokens.Blue)
+        Spacer(Modifier.height(16.dp))
+        Text(tr("Checking your payment…"), style = bric(22, FontWeight.Bold), textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(tr("Please wait a few seconds. Don't pay again yet."), style = fig(14, FontWeight.Normal, Tokens.Muted), textAlign = TextAlign.Center)
     }
 }
 
