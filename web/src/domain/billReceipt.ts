@@ -1,6 +1,6 @@
 import * as AppDate from "@/core/appdate";
 import { rupees, rupeesPaise } from "@/core/money";
-import { clothesOf, gstOf } from "@/domain/laundryMath";
+import { clothesOf, gstOf, paidNow } from "@/domain/laundryMath";
 import { gstBillNote, gstDefaults, halfRate, roundOffValue } from "@/domain/gst";
 import type { BillDetails, BillTemplate, LaundryState, Order, OrderLine, Service, Shop } from "@/domain/models";
 import {
@@ -139,6 +139,8 @@ export interface ReceiptOptions {
   template?: BillTemplate;
   /** Real in-app bills: the customer's whole khata now (+ owes / − advance), for the old baaki / advance lines. */
   balance?: number;
+  /** Real in-app bills: what is paid, khata money included. The public page has the server's `order.paid`. */
+  paid?: number;
 }
 
 /** The price per item printed under it: "₹20 each", "₹60/kg"; "" for a lump (not itemised) bill. */
@@ -188,10 +190,12 @@ function readyByOf(o: BillOrder): string {
   return `Ready by ${AppDate.plain(o.deliveryDate)}${time}`;
 }
 
-/** Paid toward the bill: once delivered what was collected for it, before that what was paid in advance (the public page has no `pre`: its `paid`). */
-export function paidOn(o: BillOrder, total: number): number {
-  const p = o.status === "DELIVERED" ? (o.paid ?? 0) : (o.pre ?? o.paid ?? 0);
-  return Math.min(Math.max(0, total), Math.max(0, p));
+/** `paid` of the bill, never above its total. */
+const within = (paid: number, total: number) => Math.min(Math.max(0, total), Math.max(0, paid));
+
+/** Paid toward the bill: once delivered also what came in through the khata, before that what was paid in advance on it. */
+export function paidOn(state: LaundryState, o: Order, total: number): number {
+  return within(paidNow(o, state.ledger, state.orders), total);
 }
 
 /** The old baaki / advance lines, for `previous` ≠ 0 (+ owes from before, − advance). */
@@ -226,7 +230,7 @@ export function previousKhata(state: LaundryState, custId: string, o: Order | nu
   const balance = Sel.balance(state, custId);
   if (!o || o.status === "CANCELLED") return balance;
   const total = gstOf(o).total;
-  return balance - (total - paidOn(o, total));
+  return balance - (total - paidOn(state, o, total));
 }
 
 /**
@@ -236,7 +240,7 @@ export function previousKhata(state: LaundryState, custId: string, o: Order | nu
 export function billReceipt(state: LaundryState, o: Order, opts: ReceiptOptions = {}): BillReceipt {
   const c = Sel.customer(state, o.custId);
   const balance = o.status === "CANCELLED" || o.khataOnBill === false ? undefined : Sel.balance(state, o.custId);
-  return receiptFrom({ shop: state.shop, customer: c, order: o }, { balance, ...opts });
+  return receiptFrom({ shop: state.shop, customer: c, order: o }, { balance, paid: paidNow(o, state.ledger, state.orders), ...opts });
 }
 
 /** The onboarding preview: a sample order built from the owner's rates. */
@@ -252,7 +256,7 @@ export function receiptFrom({ shop, customer: c, order: o }: BillData, opts: Rec
   const gst = gstOf(o);
   const total = gst.total;
   const phone = (c.phone || "").replace(/\D/g, "").slice(-10);
-  const paid = opts.sample ? 0 : paidOn(o, total);
+  const paid = opts.sample ? 0 : within(opts.paid ?? o.paid ?? 0, total);
   const previous = opts.balance != null ? opts.balance - (total - paid) : 0;
   const khata = !opts.sample && previous !== 0 ? khataOf(total, paid, previous) : null;
   // The pay QR asks for what's left: the whole total on the preview.

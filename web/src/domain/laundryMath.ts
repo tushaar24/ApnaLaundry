@@ -109,11 +109,10 @@ function creditBefore(bill: LedgerEntry, ledger: LedgerEntry[], orders: Order[],
   for (const e of mine) {
     if (!before(e)) continue;
     if (e.kind !== "GOT") { run += e.amt; continue; }
-    if (e.tag === "PRE" && e.ref != null) {
-      if (e.ref === bill.ref) { if (!ownPrepaid) continue; }
-      else if (later.has(e.ref) || open.has(e.ref)) continue;
-    }
-    run -= e.amt;
+    // A payment at a delivery that was taken back is "paid in advance" too: its cover.
+    const onIt = e.ref == null ? 0 : e.tag === "PRE" ? e.amt : e.cover;
+    const apart = e.ref != null && (e.ref === bill.ref ? !ownPrepaid : later.has(e.ref) || open.has(e.ref));
+    run -= apart ? e.amt - onIt : e.amt;
   }
   return Math.max(0, -run);
 }
@@ -141,6 +140,40 @@ export function paidShown(o: Order, ledger: LedgerEntry[], orders: Order[]): num
   }
   if (!bill) return o.paid;
   return Math.min(amt, o.paid + creditBefore(bill, ledger, orders, false));
+}
+
+/**
+ * What is paid of each of the customer's orders (order id → rupees), as shown: the order's own money
+ * first, then what else came into the khata pays the oldest delivered orders, and after them the open
+ * ones. Only for showing. Port of LaundryMath.paidByOrder.
+ */
+export function paidByOrder(custId: string, ledger: LedgerEntry[], orders: Order[]): Map<number, number> {
+  const led = ledger.filter((e) => e.custId === custId);
+  const mine = orders
+    .filter((o) => o.custId === custId && o.status !== "CANCELLED")
+    .sort((a, b) =>
+      Number(isOpen(a)) - Number(isOpen(b)) ||
+      (a.pickupDate < b.pickupDate ? -1 : a.pickupDate > b.pickupDate ? 1 : a.id - b.id));
+  const paid = new Map(mine.map((o) => {
+    const own = isOpen(o) ? o.pre : paidShown(o, led, mine);
+    return [o.id, Math.min(Math.max(0, amtOf(o)), Math.max(0, own))] as const;
+  }));
+  let khata = mine.reduce((s, o) => s + amtOf(o) - paid.get(o.id)!, 0) - balance(custId, led, mine);
+  for (const o of mine) {
+    if (khata <= 0) break;
+    const more = Math.min(khata, amtOf(o) - paid.get(o.id)!);
+    if (more <= 0) continue;
+    paid.set(o.id, paid.get(o.id)! + more);
+    khata -= more;
+  }
+  return paid;
+}
+
+/** Paid toward `o`, as its bill and its screen say it. Port of LaundryMath.paidNow. */
+export function paidNow(o: Order, ledger: LedgerEntry[], orders: Order[]): number {
+  if (o.status !== "DELIVERED") return o.pre;
+  if (o.paid >= amtOf(o)) return o.paid;
+  return paidByOrder(o.custId, ledger, orders).get(o.id) ?? o.paid;
 }
 
 export interface Allocation {

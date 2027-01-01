@@ -83,7 +83,7 @@ fun OrderCard(
 
     // payment label
     val (payLabel, payFg) = if (o.status == OrderStatus.DELIVERED) {
-        val paid = LaundryMath.paidShown(o, state.ledger, state.orders)
+        val paid = LaundryMath.paidNow(o, state.ledger, state.orders)
         when {
             paid >= amt -> tr("Paid") to Tokens.BlueText
             paid > 0 -> tr("Part paid") to Tokens.OrangeText
