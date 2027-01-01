@@ -76,6 +76,9 @@ object AppDate {
         return "${dayShort(d)}, ${d.dayOfMonth} ${mon(d)}"
     }
 
+    /** "Dec 2026" — a month's heading. */
+    fun month(iso: String): String = parse(iso).let { "${mon(it)} ${it.year}" }
+
     fun dayName(iso: String): String = dayShort(parse(iso))
     fun dayOfMonth(iso: String): Int = parse(iso).dayOfMonth
 
