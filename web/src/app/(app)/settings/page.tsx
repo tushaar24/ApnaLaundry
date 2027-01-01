@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Repo from "@/data/repository";
 import { logout } from "@/data/auth";
+import { AppSheet } from "@/ui/sheet";
 import { useLaundryState } from "@/data/store";
 import { paywallInfo, useBillingStore, inCancelGrace, accessUntilIso } from "@/data/billingStore";
 import { useScreenView } from "@/analytics/useScreenView";
@@ -32,6 +33,7 @@ function SettingsScreen() {
   const [name, setName] = useState(shop.name);
   const [readyOpen, setReadyOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [askLogout, setAskLogout] = useState(false);
   useScreenView("settings");
 
   const billing = useBillingStore((s) => s.status);
@@ -140,11 +142,20 @@ function SettingsScreen() {
         </div>
       </AppCard>
 
-      <button type="button" onClick={() => void doLogout()} className="flex h-[52px] w-full items-center justify-center">
+      <button type="button" onClick={() => { if (!loggingOut) setAskLogout(true); }} className="flex h-[52px] w-full items-center justify-center">
         <span className="text-[15px] font-bold text-orangetext">
           {loggingOut ? "Logging out…" : "Log out / restart"}
         </span>
       </button>
+
+      {askLogout && (
+        <AppSheet title="Log out?" subtitle="Your orders and khata stay saved. Log in with the same number to see them again." onDismiss={() => setAskLogout(false)}>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setAskLogout(false)} className="h-[48px] flex-1 rounded-[14px] bg-neutralfill text-[15px] font-bold text-inksecondary">Not now</button>
+            <button type="button" onClick={() => { setAskLogout(false); void doLogout(); }} className="h-[48px] flex-1 rounded-[14px] bg-orange text-[15px] font-bold text-white">Log out</button>
+          </div>
+        </AppSheet>
+      )}
     </div>
   );
 }

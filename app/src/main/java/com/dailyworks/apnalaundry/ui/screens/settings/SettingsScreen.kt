@@ -1,5 +1,7 @@
 package com.dailyworks.apnalaundry.ui.screens.settings
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.heightIn
 import com.dailyworks.apnalaundry.domain.BillDetails
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
@@ -67,6 +69,7 @@ private val WhatsAppGreen = Color(0xFF25D366)
 @Composable
 fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (onFailed: () -> Unit) -> Unit) {
     var loggingOut by remember { mutableStateOf(false) }
+    var askLogout by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val paywallVm: PaywallViewModel = koinViewModel()
     val state by shopVm.state.collectAsStateWithLifecycle()
@@ -328,10 +331,7 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
             }
 
             Box(
-                Modifier.fillMaxWidth().height(48.dp).tap(enabled = !loggingOut) {
-                    loggingOut = true
-                    onLogout { loggingOut = false }
-                },
+                Modifier.fillMaxWidth().height(48.dp).tap(enabled = !loggingOut) { askLogout = true },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(if (loggingOut) tr("Logging out…") else tr("Log out / restart"), style = fig(15, FontWeight.Bold, Tokens.OrangeText))
@@ -340,6 +340,37 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
         }
 
         BottomNav(current = NavTab.SETTINGS, onSelect = navigator::selectTab)
+    }
+    if (askLogout) LogoutDialog(onStay = { askLogout = false }) {
+        askLogout = false
+        loggingOut = true
+        onLogout { loggingOut = false }
+    }
+}
+
+/** "Log out?": one tap by mistake must not end the login. */
+@Composable
+private fun LogoutDialog(onStay: () -> Unit, onLogout: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onStay) {
+        Column(
+            Modifier.fillMaxWidth().rounded(20.dp).background(Tokens.Card).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(tr("Log out?"), style = bric(22, FontWeight.Bold))
+            Text(tr("Your orders and khata stay saved. Log in with the same number to see them again."), style = fig(15, color = Tokens.InkSecondary))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp).rounded(14.dp).background(Tokens.NeutralFill).tap(onClick = onStay)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(tr("Not now"), style = fig(15, FontWeight.Bold, Tokens.InkSecondary), textAlign = TextAlign.Center) }
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp).rounded(14.dp).background(Tokens.Orange).tap(onClick = onLogout)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(tr("Log out"), style = fig(15, FontWeight.Bold, Tokens.OnDark), textAlign = TextAlign.Center) }
+            }
+        }
     }
 }
 
