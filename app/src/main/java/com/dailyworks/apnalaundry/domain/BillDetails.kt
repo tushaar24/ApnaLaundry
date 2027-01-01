@@ -185,7 +185,7 @@ object BillDetails {
     }
 
     /** upi://pay link the bill's QR encodes. */
-    fun upiPayload(upiId: String, shopName: String, amount: Int, billNo: Int): String =
+    fun upiPayload(upiId: String, shopName: String, amount: Int, billNo: String): String =
         upiLink(upiId, shopName, amount, "Bill $billNo")
 
     // ── the sample order for the "Your bill" preview (handoff §9) ──

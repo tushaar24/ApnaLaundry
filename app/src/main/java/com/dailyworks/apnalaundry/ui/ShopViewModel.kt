@@ -320,7 +320,12 @@ class ShopViewModel(
     /** After a status change: a wa.me link the "Tell the customer?" dialog offers to open. */
     private val _waPrompt = MutableStateFlow<String?>(null)
     val waPrompt: StateFlow<String?> = _waPrompt
-    fun dismissWaPrompt() { _waPrompt.value = null }
+    fun dismissWaPrompt() {
+        if (_waPrompt.value == null) return
+        _waPrompt.value = null
+        // The question covered the message and its Undo: their time starts now.
+        _toast.value?.let { hideToastLater(it.hasUndo) }
+    }
 
     private val _toast = MutableStateFlow<ToastState?>(null)
     val toast: StateFlow<ToastState?> = _toast
@@ -332,11 +337,16 @@ class ShopViewModel(
     private fun publish(r: CmdResult) {
         undoSnapshot = r.undo
         _toast.value = ToastState(r.toast, r.undo != null)
-        toastJob?.cancel()
-        // Undo toasts stay long enough to act on; plain notices are brief.
-        toastJob = viewModelScope.launch { delay(if (r.undo != null) 7000 else 2500); _toast.value = null }
         // A status change: ask whether to tell the customer on WhatsApp (not without their number: staff).
         if (r.wa != null && access.value.can(com.dailyworks.apnalaundry.domain.StaffPermission.SEE_PHONES)) _waPrompt.value = r.wa
+        // While that question is open it covers the message and its Undo, so the time starts when it closes.
+        if (_waPrompt.value == null) hideToastLater(r.undo != null) else toastJob?.cancel()
+    }
+
+    /** Undo toasts stay long enough to act on; plain notices are brief. */
+    private fun hideToastLater(hasUndo: Boolean) {
+        toastJob?.cancel()
+        toastJob = viewModelScope.launch { delay(if (hasUndo) 7000 else 2500); _toast.value = null }
     }
 
     fun showInfo(text: String) = publish(CmdResult(text, null))

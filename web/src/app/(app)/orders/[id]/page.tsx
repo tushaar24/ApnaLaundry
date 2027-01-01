@@ -37,6 +37,7 @@ function paymentText(o: Order, amt: number, paid: number): string {
   }
   if (o.lines.length === 0) return "Bill after clothes are counted";
   if (o.pre >= amt) return "Paid in advance";
+  if (o.pre > 0) return `Paid ${rupees(o.pre)} · ${rupees(amt - o.pre)} more to collect`;
   return "To be paid at delivery";
 }
 

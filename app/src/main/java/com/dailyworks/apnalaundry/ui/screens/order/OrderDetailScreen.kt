@@ -276,6 +276,7 @@ private fun paymentText(o: com.dailyworks.apnalaundry.domain.Order, amt: Int, pa
     }
     o.lines.isEmpty() -> tr("Bill after clothes are counted")
     o.pre >= amt -> tr("Paid in advance")
+    o.pre > 0 -> tr("Paid {amount}", "amount" to Money.rupees(o.pre)) + " · " + tr("{amount} more to collect", "amount" to Money.rupees(amt - o.pre))
     else -> tr("To be paid at delivery")
 }
 

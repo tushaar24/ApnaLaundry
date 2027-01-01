@@ -303,7 +303,7 @@ export function receiptFrom({ shop, customer: c, order: o }: BillData, opts: Rec
     gstNote: gst.on && gst.mode === "incl" ? gstBillNote(gst) : "",
     payStatus: opts.sample || o.paid == null ? "" : payStatusOf(paid, total),
     upi: toPay > 0 && isUpiValid(d.upiId)
-      ? { id: d.upiId, payload: upiPayload(d.upiId, shop.name, toPay, o.id), amount: rupees(toPay) }
+      ? { id: d.upiId, payload: upiPayload(d.upiId, shop.name, toPay, Sel.orderNo(o)), amount: rupees(toPay) }
       : null,
     terms: termLines(d),
     orderNo: Sel.orderNo(o),
