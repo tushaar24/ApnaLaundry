@@ -1,7 +1,7 @@
 package com.dailyworks.apnalaundry.domain
 
 /**
- * "Home pickup" on the Orders screen (1.0.33): every order whose clothes we collect, or collected, from
+ * "Home pickup" on the Orders screen (1.0.34): every order whose clothes we collect, or collected, from
  * the customer's home. All dates and every status but cancelled — a ready or delivered order has left the
  * Pickups tab, but was still picked up from home. Newest pickup first.
  */

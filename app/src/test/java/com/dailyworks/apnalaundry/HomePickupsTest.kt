@@ -4,7 +4,7 @@ import com.dailyworks.apnalaundry.domain.*
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The "Home pickup" filter on the Orders screen (1.0.33). */
+/** The "Home pickup" filter on the Orders screen (1.0.34). */
 class HomePickupsTest {
     private fun order(id: Int, date: String, pickup: Route = Route.HOME, status: OrderStatus = OrderStatus.RECEIVED) = Order(
         id = id, custId = "c", pickup = pickup, delivery = Route.SHOP, pickupDate = date, pickupTime = "",
