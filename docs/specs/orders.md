@@ -105,7 +105,7 @@ uncounted order into a bill.
 
 Going backwards a status (Ready → Received) from order detail; a delivery-boy view.
 
-## Laundry tags (Android)
+## Laundry tags
 
 Once the clothes are counted, **Print tags** (order detail, the bill screen after saving, the order's ⋮ menu)
 prints a tag per cloth — or one for the whole order — on a Bluetooth thermal printer (58 / 80 mm,
@@ -115,7 +115,21 @@ rush orders, the cloth, the note, big `2/5`, then a dashed tear line. Printed as
 names print. The printer is paired in the phone's Bluetooth settings; the app lists paired devices
 only (Android 12+ asks for "Nearby devices"). Printer, paper size and per-cloth/per-order are
 remembered on the phone (`tag_printer` prefs), not synced. Code: `domain/LaundryTags.kt`,
-`print/` (TagRender, EscPos, TagPrinter), `ui/sheets/PrintTagsSheet.kt`. Web: not yet.
+`print/` (TagRender, EscPos, TagPrinter), `ui/sheets/PrintTagsSheet.kt`.
+
+**A printer on a USB cable** (OTG adapter in the phone, `print/UsbPrinter.kt`): most tag printers sold in
+India have no Bluetooth. A connected USB printer is used first and needs no Bluetooth permission. Two kinds,
+guessed from its maker and name, the owner can change it: a bill printer gets ESC/POS as over Bluetooth;
+a tag / label printer (TSC and others that speak TSPL, 203 dpi) gets `print/Tspl.kt`, one label per tag in
+the size the owner picks (50×50, 50×25, 25×50 mm; plain roll or stickers with gaps), drawn by
+`TagRender.label`: two columns when wide, sideways when long. A tag printer doesn't print bills.
+Not handled: 300 dpi label printers (the tag comes out at about two thirds of its size).
+
+**Website** (from a computer, any printer Windows / Mac knows): "Print tags" on the order, the bill and the
+share menu opens the browser's own print window with one page per tag in the tag's size, a 58 / 80 mm roll,
+or tags to cut out of A4. Code: `web/src/domain/laundryTags.ts` (twin of `LaundryTags.kt`),
+`web/src/ui/tagRender.ts` (twin of `TagRender.label`), `web/src/ui/sheets/printTags.tsx`. The choice is kept
+in the browser (`al_tag_printer`).
 
 **Print bill** uses the same printer: `print/ReceiptRender` redraws the bill in the shop's design in black
 on white. The shop logo prints at the top as black / white dots (`print/ThermalLogo`: trimmed, ≤ 60% of

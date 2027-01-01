@@ -70,6 +70,9 @@ export const IcStore = (p: P) => (
 export const IcReceipt = (p: P) => (
   <Base {...p}><path d="M6 2h12v20l-2-1.5L14 22l-2-1.5L10 22l-2-1.5L6 22Z" /><path d="M9 7h6M9 11h6M9 15h4" /></Base>
 );
+export const IcPrint = (p: P) => (
+  <Base {...p}><path d="M7 8V3h10v5" /><path d="M7 17H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-3" /><path d="M7 14h10v7H7Z" /></Base>
+);
 export const IcPeople = (p: P) => (
   <Base {...p}><circle cx={9} cy={8.5} r={3.5} /><path d="M2.5 19.5c0-3 3-5 6.5-5s6.5 2 6.5 5" /><path d="M16 5.5a3.5 3.5 0 0 1 0 6.6M17.5 14.9c2.4.6 4 2.3 4 4.6" /></Base>
 );

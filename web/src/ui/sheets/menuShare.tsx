@@ -7,7 +7,7 @@ import * as Repo from "@/data/repository";
 import { cls, PrimaryButton } from "../basics";
 import { AppSheet } from "../sheet";
 import {
-  IcBadge, IcCalendar, IcCall, IcCancel, IcDelete, IcEdit, IcEye, IcPerson, IcReceipt, IcReplay, IcTruck,
+  IcBadge, IcCalendar, IcCall, IcCancel, IcDelete, IcEdit, IcEye, IcPerson, IcPrint, IcReceipt, IcReplay, IcTruck,
 } from "../icons";
 import type { ActiveSheet } from "./types";
 import type { useNav } from "../shell";
@@ -51,6 +51,9 @@ export function OrderMenuSheet({
         <MenuRow icon={<IcEye size={22} />} label="View order details" onClick={() => { onDismiss(); nav.openOrder(o.id); }} />
         {o.lines.length > 0 ? (
           <MenuRow icon={<IcReceipt size={22} />} label="View / send bill" onClick={() => { onDismiss(); nav.openBill(o.id); }} />
+        ) : null}
+        {o.lines.length > 0 && o.status !== "CANCELLED" ? (
+          <MenuRow icon={<IcPrint size={22} />} label="Print tags" onClick={() => onOpen({ kind: "printTags", orderId: o.id, from: "menu" })} />
         ) : null}
         <MenuRow icon={<IcEdit size={22} />} label="Edit order / bill" onClick={() => { onDismiss(); nav.openNewOrder({ editId: o.id, from: "home" }); }} />
         {/* Any state to any state — forward, backward, delivered included. */}

@@ -101,6 +101,13 @@ export function dmy(iso: string): string {
   return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`;
 }
 
+/** "11 Oct 2026" / "11 Oct" — laundry tags. Blank in → blank out. */
+export function dayMonth(iso: string, year = false): string {
+  if (!iso) return "";
+  const d = parse(iso);
+  return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}${year ? ` ${d.getUTCFullYear()}` : ""}`;
+}
+
 export function dayName(iso: string): string {
   return DAY_SHORT[dayIndex(parse(iso))];
 }

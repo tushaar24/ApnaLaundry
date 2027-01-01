@@ -138,6 +138,10 @@ export const Analytics = {
   summaryShared(period: string) {
     rawTrack("Summary Shared", { period });
   },
+  /** The browser never says if the paper came out, so this is "sent to the print window", not the app's "Tags Printed". */
+  tagsPrintOpened(orderId: number, tags: number, mode: "piece" | "order", paper: string, from: string) {
+    rawTrack("Tags Print Opened", { order_id: orderId, tags, mode, paper, from });
+  },
   ratesOpened(from: string) {
     rawTrack("Rates Opened", { from });
   },

@@ -57,6 +57,6 @@ object EscPos {
     }
 
     /** A little under mid-grey counts as black: anti-aliased text edges print solid. */
-    private fun dark(c: Int): Boolean =
+    fun dark(c: Int): Boolean =
         Color.alpha(c) >= 128 && (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 < 160
 }

@@ -52,6 +52,7 @@ export interface OrderLine {
   kg: number; // >0 for weight lines
   amt: number;
   isQuick?: boolean;
+  clothes?: { name: string; qty: number }[]; // what's in a by-weight bag, when the phone listed it
 }
 
 export interface Order {

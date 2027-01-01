@@ -8,6 +8,7 @@ import {
   RescheduleSheet,
 } from "./orderSheets";
 import { AddOldBaakiSheet, CustomerFormSheet, ReceivePaymentSheet } from "./customerSheets";
+import { PrintTagsSheet } from "./printTags";
 import { OrderMenuSheet, ShareSummarySheet } from "./menuShare";
 
 /** Renders whichever sheet is active. Screens just set/clear `active`. Port of SheetHost. */
@@ -55,6 +56,8 @@ export function SheetHost({
       return <AddOldBaakiSheet state={state} custId={active.custId} onDismiss={onDismiss} />;
     case "billView":
       return <BillViewSheet state={state} orderId={active.orderId} onDismiss={onDismiss} />;
+    case "printTags":
+      return <PrintTagsSheet state={state} orderId={active.orderId} from={active.from} onDismiss={onDismiss} />;
     case "share":
       return <ShareSummarySheet text={active.text} onDismiss={onDismiss} />;
   }

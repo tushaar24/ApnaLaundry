@@ -24,4 +24,5 @@ export type ActiveSheet =
   | { kind: "receive"; custId: string }
   | { kind: "addOld"; custId: string }
   | { kind: "billView"; orderId: number }
+  | { kind: "printTags"; orderId: number; from: "bill" | "order_detail" | "menu" }
   | { kind: "share"; text: string };

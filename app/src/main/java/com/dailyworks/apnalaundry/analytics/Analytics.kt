@@ -521,19 +521,22 @@ object Analytics {
      * Laundry tags sent to the Bluetooth printer (Android). [mode] = "piece" | "order",
      * [paper] = "58mm" | "80mm", [from] = "bill" | "order_detail" | "menu".
      */
-    fun tagsPrinted(orderId: Int, tags: Int, mode: String, paper: String, from: String) =
-        track("Tags Printed", mapOf("order_id" to orderId, "tags" to tags, "mode" to mode, "paper" to paper, "from" to from))
+    fun tagsPrinted(orderId: Int, tags: Int, mode: String, paper: String, from: String, via: String) =
+        track("Tags Printed", mapOf("order_id" to orderId, "tags" to tags, "mode" to mode, "paper" to paper, "from" to from, "via" to via))
 
-    /** [reason] = "connect" | "write" | "bluetooth_off" | "permission" | "no_bluetooth". */
-    fun tagsPrintFailed(orderId: Int, reason: String, from: String) =
-        track("Tags Print Failed", mapOf("order_id" to orderId, "reason" to reason, "from" to from))
+    /**
+     * [reason] = "connect" | "write" | "bluetooth_off" | "permission" | "no_bluetooth", and on a cable
+     * "usb_gone" | "usb_permission" | "usb_open" | "write". [via] = "bluetooth" | the USB printer's ids ("usb:1203:0272").
+     */
+    fun tagsPrintFailed(orderId: Int, reason: String, from: String, via: String) =
+        track("Tags Print Failed", mapOf("order_id" to orderId, "reason" to reason, "from" to from, "via" to via))
 
     /** The customer's bill printed on the Bluetooth printer (1.0.18). [paper] = "58mm" | "80mm"; [from] as for tags. */
-    fun billPrinted(orderId: Int, paper: String, from: String) =
-        track("Bill Printed", mapOf("order_id" to orderId, "paper" to paper, "from" to from))
+    fun billPrinted(orderId: Int, paper: String, from: String, via: String) =
+        track("Bill Printed", mapOf("order_id" to orderId, "paper" to paper, "from" to from, "via" to via))
 
-    fun billPrintFailed(orderId: Int, reason: String, from: String) =
-        track("Bill Print Failed", mapOf("order_id" to orderId, "reason" to reason, "from" to from))
+    fun billPrintFailed(orderId: Int, reason: String, from: String, via: String) =
+        track("Bill Print Failed", mapOf("order_id" to orderId, "reason" to reason, "from" to from, "via" to via))
 
     fun combinedBillSent(customerId: String, orders: Int, total: Int, toPay: Int, mode: String = "image", contacts: String? = null) =
         track("Combined Bill Sent", mapOf("customer_id" to customerId, "orders" to orders, "total" to total, "to_pay" to toPay, "channel" to "whatsapp", "mode" to mode, "contacts" to contacts))
