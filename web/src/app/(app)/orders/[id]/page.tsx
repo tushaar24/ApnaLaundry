@@ -181,12 +181,14 @@ function OrderDetailScreen({ orderId }: { orderId: number }) {
                   <div key={i} className="flex w-full justify-between gap-2">
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-[15px] font-semibold">
-                        {l.kg > 0 ? Sel.weightLabel(l) : `${l.itemName} × ${l.qty}`}
+                        {l.kg > 0 ? Sel.weightLabel(l) : Sel.pieceLabel(l)}
                       </span>
-                      <span className="text-[12px] text-muted">
-                        {l.serviceName}
-                        {l.kg > 0 ? "" : ` · ₹${l.price} each`}
-                      </span>
+                      {!l.isQuick && (
+                        <span className="text-[12px] text-muted">
+                          {l.serviceName}
+                          {l.kg > 0 ? "" : ` · ₹${l.price} each`}
+                        </span>
+                      )}
                     </span>
                     <span className="text-[15px] font-semibold">{rupees(l.amt)}</span>
                   </div>

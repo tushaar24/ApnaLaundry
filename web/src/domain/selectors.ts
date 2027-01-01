@@ -90,6 +90,11 @@ export function weightLabel(l: OrderLine): string {
   return `${l.serviceName} · ${trimKg(l.kg)} kg` + (l.qty > 0 ? ` · ${l.qty} ${l.qty === 1 ? "cloth" : "clothes"}` : "");
 }
 
+/** "Shirt × 3", or just "Clothes (not itemised)" when a bill with only an amount has no count. */
+export function pieceLabel(l: OrderLine): string {
+  return l.isQuick && l.qty === 0 ? l.itemName : `${l.itemName} × ${l.qty}`;
+}
+
 export function svcLabel(o: Order): string {
   return [...new Set(o.lines.map((l) => l.serviceName))].join(" + ");
 }

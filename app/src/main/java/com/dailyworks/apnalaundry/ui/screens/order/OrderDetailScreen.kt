@@ -185,8 +185,8 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
                             o.lines.forEach { l ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (l.kg > 0) Selectors.weightLabel(l) else "${l.itemName} × ${l.qty}", style = fig(15, FontWeight.SemiBold))
-                                        Text(
+                                        Text(if (l.kg > 0) Selectors.weightLabel(l) else Selectors.pieceLabel(l), style = fig(15, FontWeight.SemiBold))
+                                        if (!l.isQuick) Text(
                                             if (l.kg > 0) Selectors.clothesList(l).ifEmpty { l.serviceName } else tr("{service} · {price} each", "service" to l.serviceName, "price" to "₹${l.price}"),
                                             style = fig(12, color = Tokens.Muted),
                                         )

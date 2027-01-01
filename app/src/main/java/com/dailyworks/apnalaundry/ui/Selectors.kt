@@ -52,6 +52,9 @@ object Selectors {
         l.serviceName + " · " + tr("{kg} kg", "kg" to trimKg(l.kg)) +
             if (l.qty > 0) " · " + (if (l.qty == 1) tr("{n} cloth", "n" to l.qty) else tr("{n} clothes", "n" to l.qty)) else ""
 
+    /** "Shirt × 3", or just "Clothes (not itemised)" when a bill with only an amount has no count. */
+    fun pieceLabel(l: OrderLine): String = if (l.isQuick && l.qty == 0) l.itemName else "${l.itemName} × ${l.qty}"
+
     /** A by-weight bag's clothes list: "Shirt × 3 · Pant × 2"; "" when not listed. */
     fun clothesList(l: OrderLine): String =
         l.clothes.filter { it.qty > 0 }.joinToString(" · ") { "${it.name} × ${it.qty}" }

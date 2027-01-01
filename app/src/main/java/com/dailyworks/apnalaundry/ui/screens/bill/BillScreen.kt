@@ -135,7 +135,7 @@ fun BillScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: Int, fro
                         o.lines.forEach { l ->
                             BillRow(
                                 if (l.kg > 0) Selectors.weightLabel(l) + Selectors.clothesList(l).let { if (it.isEmpty()) "" else "\n$it" }
-                                else "${l.itemName} × ${l.qty}",
+                                else Selectors.pieceLabel(l),
                                 Money.rupees(l.amt),
                             )
                         }

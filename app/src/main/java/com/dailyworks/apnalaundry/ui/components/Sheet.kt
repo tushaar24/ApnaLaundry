@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -45,6 +46,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
@@ -56,6 +59,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import com.dailyworks.apnalaundry.domain.CountInput
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.ui.theme.Tokens
 
@@ -70,6 +78,22 @@ fun AppBottomSheet(
     content: @Composable () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // Material 1.3.1: a sheet that opens while the keyboard is closing (a name typed in the search box, then "Add as
+    // new customer") can end its animation a few pixels off, and then counts as hidden although it is on the screen. The
+    // next move of the keyboard puts it below the screen, where it still takes every tap: the app looks frozen.
+    // So finish opening it; and one that had been open and is hidden without onDismissRequest is really closed.
+    val dismissNow by rememberUpdatedState(onDismiss)
+    LaunchedEffect(sheetState) {
+        var opened = false
+        snapshotFlow { sheetState.currentValue }.collectLatest { now ->
+            if (now != SheetValue.Hidden) { opened = true; return@collectLatest }
+            while (true) {
+                delay(500) // the normal opening and closing are over by then
+                if (opened) { dismissNow(); return@collectLatest }
+                try { sheetState.show() } catch (e: CancellationException) { currentCoroutineContext().ensureActive() }
+            }
+        }
+    }
     // Taller lines than bric's default: a Hindi name's matras need the room when it wraps.
     val titleStyle = bric(24, FontWeight.Bold).copy(lineHeight = 30.sp)
     // The app is light only. The sheet picks its bar icons from the phone's dark
