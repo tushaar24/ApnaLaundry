@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import * as AppDate from "@/core/appdate";
 import { rupees } from "@/core/money";
 import { gstInclusiveLine, gstRowLabel, gstRowValue } from "@/domain/gst";
-import { gstOf, paidShown } from "@/domain/laundryMath";
+import { gstOf, paidNow } from "@/domain/laundryMath";
 import type { Order } from "@/domain/models";
 import * as Sel from "@/domain/selectors";
 import * as Repo from "@/data/repository";
@@ -200,10 +200,10 @@ function OrderDetailScreen({ orderId }: { orderId: number }) {
                 <span
                   className={cls(
                     "text-[13px] font-semibold",
-                    o.status === "DELIVERED" && paidShown(o, state.ledger, state.orders) < amt ? "text-orangetext" : "text-bluetext",
+                    o.status === "DELIVERED" && paidNow(o, state.ledger, state.orders) < amt ? "text-orangetext" : "text-bluetext",
                   )}
                 >
-                  {paymentText(o, amt, paidShown(o, state.ledger, state.orders))}
+                  {paymentText(o, amt, paidNow(o, state.ledger, state.orders))}
                 </span>
               </div>
             </AppCard>

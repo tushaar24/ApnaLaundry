@@ -84,7 +84,8 @@ data class BillReceipt(
         fun of(state: LaundryState, o: Order): BillReceipt {
             val c = Selectors.customer(state, o.custId)
             val balance = if (o.status == OrderStatus.CANCELLED || !o.khataOnBill) null else LaundryMath.balance(o.custId, state.ledger, state.orders)
-            return build(state.shop, c.name, c.phone, o, sample = false, expressPct = null, template = null, custAddress = c.address, balance = balance)
+            return build(state.shop, c.name, c.phone, o, sample = false, expressPct = null, template = null, custAddress = c.address, balance = balance,
+                paid = paidOn(state, o, LaundryMath.gstOf(o).total))
         }
 
         /**
@@ -96,7 +97,7 @@ data class BillReceipt(
             val balance = LaundryMath.balance(custId, state.ledger, state.orders)
             if (o == null || o.status == OrderStatus.CANCELLED) return balance
             val total = LaundryMath.gstOf(o).total
-            return balance - (total - paidOn(o, total))
+            return balance - (total - paidOn(state, o, total))
         }
 
         /**
@@ -163,9 +164,9 @@ data class BillReceipt(
             else -> "Ready by ${AppDate.plain(o.deliveryDate)}" + if (o.deliveryTime.isNotEmpty()) " · ${o.deliveryTime}" else ""
         }
 
-        /** Paid toward [o]'s bill: once delivered what was collected for it, before that what was paid in advance. */
-        fun paidOn(o: Order, total: Int): Int =
-            (if (o.status == OrderStatus.DELIVERED) o.paid else o.pre).coerceIn(0, maxOf(0, total))
+        /** Paid toward [o]'s bill: once delivered also what came in through the khata, before that what was paid in advance on it. */
+        fun paidOn(state: LaundryState, o: Order, total: Int): Int =
+            LaundryMath.paidNow(o, state.ledger, state.orders).coerceIn(0, maxOf(0, total))
 
         /** The old baaki / advance lines, for [previous] ≠ 0 (+ owes from before, − advance). */
         private fun khata(total: Int, paid: Int, previous: Int): Khata {
@@ -192,10 +193,10 @@ data class BillReceipt(
             shop: Shop, custName: String, custPhone: String, o: Order,
             sample: Boolean, expressPct: Int?, template: String?, custAddress: String = "",
             balance: Int? = null, // the customer's whole khata now (+ owes / − advance); null = no old baaki / advance lines
+            paid: Int = 0, // [paidOn]
         ): BillReceipt {
             val gst = LaundryMath.gstOf(o)
             val total = gst.total
-            val paid = if (sample) 0 else paidOn(o, total)
             val previous = if (balance != null) balance - (total - paid) else 0
             val khata = if (!sample && previous != 0) khata(total, paid, previous) else null
             // The pay QR asks for what's left: the whole total on the preview.

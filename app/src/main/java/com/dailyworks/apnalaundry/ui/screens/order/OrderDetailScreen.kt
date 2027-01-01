@@ -202,7 +202,7 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
                             if (clothes.isNotEmpty()) DetailRow(tr("Total clothes"), clothes)
                             DetailRow(tr("Total"), Money.rupees(amt), bold = true)
                             if (gst.on && gst.mode == Gst.INCL) Text(Gst.inclusiveLine(gst), style = fig(12, color = Tokens.Muted))
-                            val paid = LaundryMath.paidShown(o, state.ledger, state.orders)
+                            val paid = LaundryMath.paidNow(o, state.ledger, state.orders)
                             Text(paymentText(o, amt, paid), style = fig(13, FontWeight.SemiBold, if (o.status == OrderStatus.DELIVERED && paid < amt) Tokens.OrangeText else Tokens.BlueText))
                         }
                     }

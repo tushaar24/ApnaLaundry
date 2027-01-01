@@ -143,6 +143,43 @@ object LaundryMath {
         return min(amt, o.paid + creditBefore(bill, ledger, orders, ownPrepaid = false))
     }
 
+    /**
+     * What is paid of each of the customer's orders, by order id, as shown to the owner and the customer.
+     * First the money of the order itself: [paidShown] once delivered, else the advance so far. Then what
+     * else came into the khata without an order pays the oldest delivered orders first, and after them the
+     * open ones. So no order is unpaid once the customer owes nothing, and all bills together never ask for
+     * more than the customer owes (two orders of ₹375, ₹250 received in the khata, and the QR asked for
+     * ₹375; 1 Jan 2027). Only for showing: saving and Earnings use `order.paid` / `order.pre`.
+     * Port twins: web paidByOrder, and the backend's in laundry-shop-book.js.
+     */
+    fun paidByOrder(custId: String, ledger: List<LedgerEntry>, orders: List<Order>): Map<Int, Int> {
+        val led = ledger.filter { it.custId == custId }
+        val mine = orders.filter { it.custId == custId && it.status != OrderStatus.CANCELLED }
+            .sortedWith(compareBy<Order> { isOpen(it) }.thenBy { it.pickupDate }.thenBy { it.id })
+        val paid = mine.associate { o ->
+            o.id to (if (isOpen(o)) o.pre else paidShown(o, led, mine)).coerceIn(0, max(0, amtOf(o)))
+        }.toMutableMap()
+        var khata = mine.sumOf { amtOf(it) - paid.getValue(it.id) } - balance(custId, led, mine)
+        for (o in mine) {
+            if (khata <= 0) break
+            val more = min(khata, amtOf(o) - paid.getValue(o.id))
+            if (more <= 0) continue
+            paid[o.id] = paid.getValue(o.id) + more
+            khata -= more
+        }
+        return paid
+    }
+
+    /**
+     * Paid toward [o], as its bill, its screen and Ask say it: [paidByOrder] once delivered. Before that only
+     * what was paid in advance on it: other money in the khata stays "Advance with shop" (1.0.25).
+     */
+    fun paidNow(o: Order, ledger: List<LedgerEntry>, orders: List<Order>): Int = when {
+        o.status != OrderStatus.DELIVERED -> o.pre
+        o.paid >= amtOf(o) -> o.paid
+        else -> paidByOrder(o.custId, ledger, orders)[o.id] ?: o.paid
+    }
+
     data class Allocation(
         val cover: Int,      // paid this bill
         val toOld: Int,      // cleared old baaki
