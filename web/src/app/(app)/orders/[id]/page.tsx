@@ -166,7 +166,7 @@ function OrderDetailScreen({ orderId }: { orderId: number }) {
             className="w-full rounded-xl bg-bluelight p-3.5 text-left"
           >
             <span className="text-[14px] font-semibold text-bluetext">
-              Delivered{o.doneAt ? ` · ${o.doneAt}` : ""} · tap to change
+              {["Delivered", o.doneDate && AppDate.plain(o.doneDate), o.doneAt, "tap to change"].filter(Boolean).join(" · ")}
             </span>
           </button>
         ) : null}

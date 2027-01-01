@@ -265,7 +265,7 @@ fun EarningsScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Divider))
                         // Another shop's order opens from that shop (switch first).
                         OrderRow(v.state, o, hidden, shopName = if (multi) v.name else null) {
-                            if (v.id == activeId) navigator.openOrder(o.id, "earnings")
+                            shopVm.openShop(v.id) { navigator.openOrder(o.id, "earnings") }
                         }
                     }
                     if (periodOrders.size > 5) {
@@ -402,7 +402,7 @@ fun EarningsScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
                     }
                     (if (showAllPays) shown else shown.take(10)).forEachIndexed { i, (v, entry) ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Divider))
-                        PaymentRow(v.state, entry, hidden) { if (v.id == activeId) navigator.openCustomer(entry.custId, "earnings") }
+                        PaymentRow(v.state, entry, hidden) { shopVm.openShop(v.id) { navigator.openCustomer(entry.custId, "earnings") } }
                     }
                     if (shown.size > 10) {
                         Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Divider))
@@ -474,13 +474,14 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun PaymentRow(state: com.dailyworks.apnalaundry.domain.LaundryState, e: LedgerEntry, hidden: Boolean, onClick: () -> Unit) {
     val c = Selectors.customer(state, e.custId)
+    val o = e.ref?.let { Selectors.order(state, it) }
+    val no = o?.no() ?: e.ref // the number on the bill
     val what = when (e.tag) {
-        PayTag.PRE -> tr("Paid before delivery · #{no}", "no" to e.ref)
+        PayTag.PRE -> tr("Paid before delivery · #{no}", "no" to no)
         PayTag.DELIVER -> {
-            val o = Selectors.order(state, e.ref ?: -1)
             val khata = if (o != null) LaundryMath.amtOf(o) - o.paid else 0
-            if (khata > 0) tr("Order #{no} delivered · {amount} to khata", "no" to e.ref, "amount" to (if (hidden) "₹ ••••" else Money.rupees(khata)))
-            else tr("Order #{no} delivered", "no" to e.ref)
+            if (khata > 0) tr("Order #{no} delivered · {amount} to khata", "no" to no, "amount" to (if (hidden) "₹ ••••" else Money.rupees(khata)))
+            else tr("Order #{no} delivered", "no" to no)
         }
         PayTag.RECEIVE -> when {
             e.toOld > 0 && e.toAdv > 0 -> tr("Old baaki + advance")

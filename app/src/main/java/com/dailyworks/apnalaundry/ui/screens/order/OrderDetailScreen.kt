@@ -174,7 +174,7 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
                     PrimaryButton(actLabel, height = 56.dp) { onAct() }
                 } else if (o.status == OrderStatus.DELIVERED) {
                     Box(Modifier.fillMaxWidth().rounded(12.dp).background(Tokens.BlueLight).tap { active = ActiveSheet.ChangeStatus(o.id) }.padding(14.dp)) {
-                        Text(if (o.doneAt.isNotBlank()) tr("Delivered · {date} · tap to change", "date" to o.doneAt) else tr("Delivered · tap to change"), style = fig(14, FontWeight.SemiBold, Tokens.BlueText))
+                        Text(if (o.doneAt.isNotBlank()) tr("Delivered · {date} · tap to change", "date" to listOf(if (o.doneDate.isNotBlank()) AppDate.plain(o.doneDate) else "", o.doneAt).filter { it.isNotBlank() }.joinToString(" · ")) else tr("Delivered · tap to change"), style = fig(14, FontWeight.SemiBold, Tokens.BlueText))
                     }
                 }
 

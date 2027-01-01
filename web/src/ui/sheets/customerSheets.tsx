@@ -229,7 +229,8 @@ export function AddOldBaakiSheet({
   state, custId, onDismiss,
 }: { state: LaundryState; custId: string; onDismiss: () => void }) {
   const c = Sel.customer(state, custId);
-  const bal = Math.max(0, Sel.balance(state, custId));
+  const bal = Sel.balance(state, custId); // minus = advance: old khata is paid from it first
+  const khata = (b: number) => (b < 0 ? `${rupees(b)} advance` : rupees(b));
   const [amt, setAmt] = useState("");
   const got = parseInt(amt, 10) || 0;
 
@@ -250,7 +251,7 @@ export function AddOldBaakiSheet({
         />
         <div className="rounded-xl bg-bg p-3.5">
           <span className="text-[14px] font-semibold text-inksecondary">
-            {amt === "" ? `Baaki now: ${rupees(bal)}` : `Baaki will become ${rupees(bal + got)}`}
+            {amt === "" ? `Baaki now: ${khata(bal)}` : `Baaki will become ${khata(bal + got)}`}
           </span>
         </div>
         <PrimaryButton

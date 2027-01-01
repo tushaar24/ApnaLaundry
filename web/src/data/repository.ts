@@ -273,8 +273,9 @@ export function saveCount(orderId: number, next: OrderStatus, lines: OrderLine[]
     ...(next === "READY" && deliveryDate ? { deliveryDate, ddAuto: false } : {}),
   });
   Analytics.clothesCounted(orderId, next, total);
+  const bill = amtOf({ ...o, lines, exAmt, discount }); // with express, charges, discount and GST
   const head = next === "READY" ? `Marked ready · ${nm}` : "Picked up";
-  publish({ toast: `${head} · bill of ${rupees(total)} made — send it from the order`, undo: undoSnap, wa: statusWa(orderId) });
+  publish({ toast: `${head} · bill of ${rupees(bill)} made — send it from the order`, undo: undoSnap, wa: statusWa(orderId) });
 }
 
 export function deliver(orderId: number, amountReceived: number, method: PayMethod) {
