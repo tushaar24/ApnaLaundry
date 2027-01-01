@@ -110,11 +110,7 @@ object TagPrinter {
                         delay(b.size / 16L)
                     }
                 } catch (e: IOException) {
-                    throw PrintError(
-                        "write",
-                        if (what == "tag" && images.size > 1) tr("Printing stopped at tag {i} of {n}. Check the printer is on and has paper, then try again.", "i" to i + 1, "n" to images.size)
-                        else tr("Printing stopped. Check the printer is on and has paper, then try again."),
-                    )
+                    throw PrintError("write", stoppedText(what, i, images.size))
                 }
                 delay(150) // let the page finish before the next image / the feed
                 withContext(Dispatchers.Main) { onProgress(i + 1) }
@@ -131,6 +127,11 @@ object TagPrinter {
             runCatching { socket.close() }
         }
     }
+
+    /** What to say when the printer stopped taking page [i] (from 0) of [n]. */
+    fun stoppedText(what: String, i: Int, n: Int): String =
+        if (what == "tag" && n > 1) tr("Printing stopped at tag {i} of {n}. Check the printer is on and has paper, then try again.", "i" to i + 1, "n" to n)
+        else tr("Printing stopped. Check the printer is on and has paper, then try again.")
 
     /** Serial port first; some printers only answer insecurely, or on channel 1 (hidden API — may be blocked). */
     @SuppressLint("MissingPermission")
@@ -174,4 +175,18 @@ class TagPrefs(context: Context) {
     var perPiece: Boolean
         get() = sp.getBoolean("per_piece", true)
         set(v) = sp.edit().putBoolean("per_piece", v).apply()
+
+    /** What the printer on the cable is: "tag" | "bill" as the owner said, "" = our guess (UsbPrinter.isTagPrinter). */
+    fun usbKind(address: String): String = sp.getString("usb_kind_$address", "").orEmpty()
+    fun setUsbKind(address: String, kind: String) = sp.edit().putString("usb_kind_$address", kind).apply()
+
+    /** The tag printer's tag, in mm (width, length). */
+    var tagSize: Pair<Int, Int>
+        get() = sp.getInt("tag_w", 50) to sp.getInt("tag_h", 50)
+        set(v) = sp.edit().putInt("tag_w", v.first).putInt("tag_h", v.second).apply()
+
+    /** Stickers with a gap between them; false = a plain roll (taffeta), the common one. */
+    var tagGap: Boolean
+        get() = sp.getBoolean("tag_gap", false)
+        set(v) = sp.edit().putBoolean("tag_gap", v).apply()
 }

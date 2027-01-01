@@ -99,11 +99,11 @@ Custom property keys are `snake_case`. `Charged` uses CleverTap's reserved
 | `Bill Sent` | `order_id`, `channel` (`whatsapp`), `mode` (`image` = picture into the chat \| `text` = wa.me message + bill link, the number isn't a saved contact; 1.0.18+), `contacts` (1.0.18+: `granted` \| `granted_now` \| `denied_now` \| `denied` \| `off` — see "Send-bill contacts ask") | send bill |
 | `Bill Viewed` | `order_id` | customer-facing bill preview opened |
 | `Bill Downloaded` | `order_id`, `from` (`bill`\|`order_detail`) | bill PDF opened in the share sheet (Android) |
-| `Tags Printed` | `order_id`, `tags`, `mode` (`piece`\|`order`), `paper` (`58mm`\|`80mm`), `from` (`bill`\|`order_detail`\|`menu`) | laundry tags printed on a Bluetooth printer (Android) |
+| `Tags Printed` | `order_id`, `tags`, `mode` (`piece`\|`order`), `paper` (`58mm`\|`80mm`\|`tag 50x50`), `from` (`bill`\|`order_detail`\|`menu`), `via` (`bluetooth`\|`usb:<vendor>:<product>`) | laundry tags printed on a Bluetooth or USB printer (Android; `via` from 1.0.32) |
 | `Tags Print Opened` | `order_id`, `tags`, `mode` (`piece`\|`order`), `paper` (`tag 50x50`\|`58mm`\|`80mm`\|`a4`), `from` (as `Tags Printed`) | the browser's print window opened with laundry tags (website; a browser doesn't say if it printed) |
-| `Tags Print Failed` | `order_id`, `reason` (`connect`\|`write`\|`bluetooth_off`\|`permission`\|`no_bluetooth`), `from` | tag printing failed (Android) |
-| `Bill Printed` | `order_id`, `paper` (`58mm`\|`80mm`), `from` (`bill`\|`order_detail`\|`menu`) | the customer's bill printed on the Bluetooth printer (Android 1.0.18, print/ReceiptRender) |
-| `Bill Print Failed` | `order_id`, `reason` (as Tags Print Failed), `from` | bill printing failed (Android 1.0.18) |
+| `Tags Print Failed` | `order_id`, `reason` (`connect`\|`write`\|`bluetooth_off`\|`permission`\|`no_bluetooth`\|`usb_gone`\|`usb_permission`\|`usb_open`), `from`, `via` | tag printing failed (Android) |
+| `Bill Printed` | `order_id`, `paper` (`58mm`\|`80mm`), `from` (`bill`\|`order_detail`\|`menu`), `via` (as Tags Printed) | the customer's bill printed on the Bluetooth or USB printer (Android 1.0.18, print/ReceiptRender) |
+| `Bill Print Failed` | `order_id`, `reason` (as Tags Print Failed), `from`, `via` | bill printing failed (Android 1.0.18) |
 | `Combined Bill Sent` | `customer_id`, `orders`, `total`, `to_pay`, `channel` (`whatsapp`), `mode` (`image`\|`text`, 1.0.18+), `contacts` (as `Bill Sent`, 1.0.18+) | many orders of one customer sent as one bill |
 | `Summary Shared` | `period` | earnings day/week/month summary shared (Android ≤1.0.18; the share button is gone in 1.0.19) |
 | `Rates Opened` | `from` (`home`\|`settings`) | rate card opened |
