@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-enum class PaywallStage { PLANS, WAITING, DONE }
+// CHECKING: Checkout closed without a success, and we ask the server whether the money arrived anyway.
+enum class PaywallStage { PLANS, WAITING, CHECKING, DONE }
 enum class PaywallPlan { ANNUAL, MONTHLY }
 
 internal fun String.toPaywallPlan(): PaywallPlan? = when (lowercase()) {
@@ -45,8 +46,8 @@ data class PaywallUiState(
     // English (texts marked with i18n); the screen shows it through tr() — the
     // same text goes to analytics.
     val error: String? = null,
-    // Razorpay Checkout came back without paying (failed, cancelled or Back) —
-    // show the "try again" sheet over the plans.
+    // Razorpay Checkout came back without paying (failed, cancelled or Back), and the
+    // server has no payment either — show the "try again" sheet over the plans.
     val retrySheet: Boolean = false,
 ) {
     val hasActive: Boolean get() = status?.hasActiveSubscription == true
@@ -85,7 +86,8 @@ data class PaywallUiState(
  * Drives the paywall: loads billing status, creates the subscription, hands it to
  * Razorpay Standard Checkout (which owns the UPI AutoPay approval UI), then
  * waits for the server webhook to confirm activation. A Checkout that ends
- * without paying opens [PaywallUiState.retrySheet]; other failures surface as
+ * without a success is checked with the server first ([PaywallStage.CHECKING]), and
+ * opens [PaywallUiState.retrySheet] only if no plan is active; other failures surface as
  * [PaywallUiState.error] back on the plans screen.
  */
 class PaywallViewModel(
@@ -123,18 +125,7 @@ class PaywallViewModel(
                         )
                         onCheckoutApproved()
                     }
-                    is CheckoutResult.Failure -> {
-                        MetaEvents.subscriptionFailed(
-                            checkoutSubscriptionId, purchasedOrSelected(),
-                            result.description?.takeIf { it.isNotBlank() } ?: "code_${result.code}",
-                        )
-                        onCheckoutFailed(result.code, result.description)
-                        if (!_ui.value.retrySheet) {
-                            // Razorpay's cancel code is 0 (Checkout.PAYMENT_CANCELED).
-                            Analytics.paymentRetryShown(_ui.value.effectivePlan.arg, if (result.code == 0) "cancelled" else "failed")
-                        }
-                        _ui.value = _ui.value.copy(error = null, retrySheet = true)
-                    }
+                    is CheckoutResult.Failure -> checkBeforeFailing(result)
                 }
             }
         }
@@ -316,6 +307,29 @@ class PaywallViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * Checkout says "failed" or "cancelled": that is not proof that nothing was paid. Ask the
+     * server for up to 10 seconds; active → through, like a success; else the "try again" sheet.
+     */
+    private suspend fun checkBeforeFailing(result: CheckoutResult.Failure) {
+        _ui.value = _ui.value.copy(stage = PaywallStage.CHECKING, error = null)
+        val status = repo.activeAfterCheckout()
+        if (status != null) {
+            MetaEvents.subscriptionSuccessful(checkoutSubscriptionId, purchasedOrSelected(), checkoutChargePaise)
+            Analytics.checkoutSucceeded(purchasedOrSelected())
+            _ui.value = _ui.value.copy(status = status, stage = PaywallStage.DONE, busy = false)
+            return
+        }
+        MetaEvents.subscriptionFailed(
+            checkoutSubscriptionId, purchasedOrSelected(),
+            result.description?.takeIf { it.isNotBlank() } ?: "code_${result.code}",
+        )
+        onCheckoutFailed(result.code, result.description)
+        // Razorpay's cancel code is 0 (Checkout.PAYMENT_CANCELED).
+        Analytics.paymentRetryShown(_ui.value.effectivePlan.arg, if (result.code == 0) "cancelled" else "failed")
+        _ui.value = _ui.value.copy(error = null, retrySheet = true)
     }
 
     private fun onCheckoutFailed(code: Int, description: String?) {

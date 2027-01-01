@@ -68,9 +68,22 @@ export function PlanPage({ id, plan }: { id: string; plan: "annual" | "monthly" 
     setNote("Payment approved. Your plan will show as active in a minute — open the app.");
   }
 
+  // Razorpay can close as "cancelled" although the money arrived: ask the server for up to 10 s before saying so.
+  async function checkAfterClose(): Promise<void> {
+    setNote("Checking your payment… Don't pay again yet.");
+    for (let i = 0; i < 5; i++) {
+      const info = await load().catch(() => null);
+      if (info?.active) { setNote(""); setBusy(false); return; }
+      await new Promise((ok) => setTimeout(ok, 2000));
+    }
+    setBusy(false);
+    setNote("We haven't received your payment. If money left your account, don't pay again: message us. If not, tap the button to try again.");
+  }
+
   async function pay() {
     if (view.kind !== "ready" || busy) return;
     setBusy(true); setNote("");
+    let paid = false; // Checkout reported success: its closing is not a cancel
     try {
       const r = await fetch(`/api/laundry/public/plan/${plan}/${encodeURIComponent(id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       const o = (await r.json().catch(() => ({}))) as Partial<SubscribeResult> & { success?: boolean; code?: string; message?: string };
@@ -79,8 +92,8 @@ export function PlanPage({ id, plan }: { id: string; plan: "annual" | "monthly" 
       await openSubscriptionCheckout(o as SubscribeResult, {
         name: view.info.shopName || undefined,
         contact: view.info.phone ? undefined : undefined,
-        onSuccess: async () => { setNote("Approved. Activating your plan…"); await waitForActive(); setBusy(false); },
-        onDismiss: () => { setBusy(false); setNote("Payment window closed. Nothing was charged — tap the button to try again."); },
+        onSuccess: async () => { paid = true; setNote("Approved. Activating your plan…"); await waitForActive(); setBusy(false); },
+        onDismiss: () => { if (!paid) void checkAfterClose(); },
         onError: (m) => setNote(m),
       });
     } catch (e) {

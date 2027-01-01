@@ -24,7 +24,8 @@ import { AppSheet } from "@/ui/sheet";
  */
 
 type Plan = "annual" | "monthly";
-type Stage = "plans" | "waiting";
+// checking: Checkout closed without a success, and we ask the server whether the money arrived anyway.
+type Stage = "plans" | "waiting" | "checking";
 
 // Launch "was" prices (struck-through) from the design — marketing only.
 const WAS_MONTHLY = 799;
@@ -138,19 +139,35 @@ export function PaywallScreen({ onDone }: {
       Analytics.checkoutStarted(res.plan, res.amount, res.trialAmount || 0, defaultPlan);
       // Value in rupees: what this approval charges now (the ₹2 trial).
       const chargeRupees = (res.trialAmount || res.amount) / 100;
+      let paid = false; // Checkout reported success: its closing is not a cancel
       MetaPixel.subscriptionInitiated(res.subscriptionId, res.plan, chargeRupees);
       // Razorpay Checkout owns the UPI AutoPay approval (its own app picker on
       // mobile, QR on desktop). On success we wait for the webhook to confirm.
       await openSubscriptionCheckout(res, {
         onSuccess: () => {
+          paid = true;
           MetaPixel.subscriptionActivated(res.subscriptionId, res.plan, chargeRupees);
           hideRetry();
           setStage("waiting");
           startPolling(res.plan);
         },
+        // Razorpay can close as "cancelled" although the money arrived (Oct-Dec 2026), so the
+        // server is asked before the sheet says anything.
         onDismiss: () => {
-          setBusy(false);
-          showRetry(res.plan, "cancelled");
+          if (paid) return;
+          setStage("checking");
+          void activeAfterCheckout().then((active) => {
+            if (active) {
+              MetaPixel.subscriptionActivated(res.subscriptionId, res.plan, chargeRupees);
+              Analytics.checkoutSucceeded(res.plan, defaultPlan);
+              hideRetry();
+              onDone();
+              return;
+            }
+            setStage("plans");
+            setBusy(false);
+            showRetry(res.plan, "cancelled");
+          });
         },
         // Checkout stays open on a failed payment (Razorpay offers its own
         // retry); the sheet sits behind it and is there once it's closed.
@@ -168,6 +185,17 @@ export function PaywallScreen({ onDone }: {
       // subscription lets the user through instead of a broken Pay button.
       void refresh();
     }
+  }
+
+  // Up to 10 s (the same as the Android app), also when a request hangs.
+  async function activeAfterCheckout(): Promise<boolean> {
+    const until = Date.now() + 10_000;
+    while (Date.now() < until) {
+      await Promise.race([refresh(0), new Promise((r) => setTimeout(r, until - Date.now()))]);
+      if (useBillingStore.getState().status?.hasActiveSubscription) return true;
+      await new Promise((r) => setTimeout(r, Math.min(2000, Math.max(0, until - Date.now()))));
+    }
+    return false;
   }
 
   // Poll for the webhook-confirmed activation — capped at ~90s (matches the
@@ -202,6 +230,8 @@ export function PaywallScreen({ onDone }: {
     <div className="flex w-full max-w-[480px] flex-col">
       {stage === "waiting" ? (
         <WaitingView onBack={() => { setStage("plans"); setBusy(false); }} />
+      ) : stage === "checking" ? (
+        <CheckingView />
       ) : (
         <div className="relative flex flex-1 flex-col px-5 pt-3 text-white">
           <div className="flex justify-end">
@@ -344,7 +374,7 @@ export function PaywallScreen({ onDone }: {
       ) : null}
       {retrySheet && stage === "plans" ? (
         <AppSheet
-          title={hasTrial ? `Your ${TRIAL_DAYS} free days are waiting` : "Your payment didn't go through"}
+          title={hasTrial ? `Your ${TRIAL_DAYS} free days are waiting` : "We haven't received your payment"}
           noSidebar
           onDismiss={() => {
             Analytics.paymentRetryDismissed(plan);
@@ -358,8 +388,8 @@ export function PaywallScreen({ onDone }: {
         >
           <p className="text-[15px] text-muted">
             {hasTrial
-              ? `The ${rupees(trialR)} didn't go through, so nothing was charged. Try once more — the ${rupees(trialR)} is refunded instantly and the full app opens right away.`
-              : "Nothing was charged. Try once more and the full app opens right away."}
+              ? `We haven't received the ${rupees(trialR)}. If it left your account, don't pay again: message us. If not, try once more: the ${rupees(trialR)} is refunded instantly and the full app opens right away.`
+              : "If money left your account, don't pay again: message us. If not, try once more and the full app opens right away."}
           </p>
           {plan === "annual" ? (
             // A failed Yearly attempt: recommend the smaller Monthly plan.
@@ -413,6 +443,14 @@ export function PaywallScreen({ onDone }: {
               Try again
             </PrimaryButton>
           )}
+          <a
+            href="https://wa.me/919886788977?text=Hi%2C%20I%20need%20help%20with%20my%20MyLaundry%20payment."
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 block py-3 text-center text-[14px] font-bold text-blue"
+          >
+            WhatsApp us
+          </a>
         </AppSheet>
       ) : null}
     </div>
@@ -474,6 +512,16 @@ function FaqItem({ q, children }: { q: string; children: React.ReactNode }) {
     <div>
       <div className="text-[15px] font-bold">{q}</div>
       <p className="mt-1 text-[14px] text-muted">{children}</p>
+    </div>
+  );
+}
+
+function CheckingView() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className="size-10 animate-spin rounded-full border-4 border-cardborder border-t-blue" />
+      <h2 className="bric text-[22px]">Checking your payment…</h2>
+      <p className="text-[14px] text-muted">Please wait a few seconds. Don&apos;t pay again yet.</p>
     </div>
   );
 }
