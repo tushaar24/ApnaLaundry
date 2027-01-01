@@ -3,7 +3,7 @@
 import { use, useState } from "react";
 import * as AppDate from "@/core/appdate";
 import { rupees } from "@/core/money";
-import { amtOf, isOpen } from "@/domain/laundryMath";
+import { amtOf, isOpen, paidBeforeBill } from "@/domain/laundryMath";
 import type { LaundryState, Order, PayMethod } from "@/domain/models";
 import * as Sel from "@/domain/selectors";
 import { useLaundryState } from "@/data/store";
@@ -53,22 +53,24 @@ function khataRows(state: LaundryState, custId: string): KhataRow[] {
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts));
   let run = 0;
   const out = led.map((e): KhataRow => {
-    const before = run;
     const whenStr = AppDate.plain(e.date).split(", ")[1] + (e.time ? ` · ${e.time}` : "");
     let isAdd = false;
+    let settled = false; // a bill paid in full before delivery
     let title = "";
     let sub = "";
     switch (e.kind) {
       case "BILL": {
         isAdd = true;
         run += e.amt;
+        const paid = paidBeforeBill(e, state.ledger, state.orders);
+        settled = paid >= e.amt;
         const o = e.ref != null ? Sel.order(state, e.ref) : undefined;
         title = `Bill · Order #${e.ref}`;
         const desc = e.note !== "" ? e.note : o ? `${Sel.itemsLabel(o)} · ${Sel.svcLabel(o)}` : "";
         sub =
           whenStr +
           (desc !== "" ? ` · ${desc}` : "") +
-          (before < 0 ? ` · ${rupees(Math.min(-before, e.amt))} advance used` : "");
+          (paid > 0 ? ` · ${rupees(paid)} already paid` : "");
         break;
       }
       case "OLD":
@@ -90,7 +92,7 @@ function khataRows(state: LaundryState, custId: string): KhataRow[] {
         break;
       }
     }
-    const fg = isAdd ? "var(--color-orangetext)" : "var(--color-bluetext)";
+    const fg = settled ? "var(--color-inksecondary)" : isAdd ? "var(--color-orangetext)" : "var(--color-bluetext)";
     return {
       key: e.id,
       title,

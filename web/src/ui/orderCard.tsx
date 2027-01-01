@@ -2,7 +2,7 @@
 
 import * as AppDate from "@/core/appdate";
 import { rupees } from "@/core/money";
-import { amtOf } from "@/domain/laundryMath";
+import { amtOf, paidShown } from "@/domain/laundryMath";
 import type { LaundryState, Order } from "@/domain/models";
 import * as Sel from "@/domain/selectors";
 import { cls, ExpressTag } from "./basics";
@@ -54,8 +54,9 @@ export function OrderCard({
   let payLabel: string;
   let payTone: string;
   if (o.status === "DELIVERED") {
-    if (o.paid >= amt) { payLabel = "Paid"; payTone = "text-bluetext"; }
-    else if (o.paid > 0) { payLabel = "Part paid"; payTone = "text-orangetext"; }
+    const paid = paidShown(o, state.ledger, state.orders);
+    if (paid >= amt) { payLabel = "Paid"; payTone = "text-bluetext"; }
+    else if (paid > 0) { payLabel = "Part paid"; payTone = "text-orangetext"; }
     else { payLabel = "In khata"; payTone = "text-orangetext"; }
   } else if (o.pre >= amt && amt > 0) { payLabel = "Paid"; payTone = "text-bluetext"; }
   else if (o.pre > 0) { payLabel = `${rupees(amt - o.pre)} more to collect`; payTone = "text-orangetext"; }

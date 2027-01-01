@@ -99,6 +99,50 @@ export function balance(custId: string, ledger: LedgerEntry[], orders: Order[], 
   return b;
 }
 
+/** Khata money already there when `bill` was written. Port of LaundryMath.creditBefore. */
+function creditBefore(bill: LedgerEntry, ledger: LedgerEntry[], orders: Order[], ownPrepaid: boolean): number {
+  const mine = ledger.filter((e) => e.custId === bill.custId);
+  const before = (e: LedgerEntry) => e.date < bill.date || (e.date === bill.date && e.ts < bill.ts);
+  const later = new Set(mine.filter((e) => e.kind === "BILL" && e.id !== bill.id && !before(e)).map((e) => e.ref));
+  const open = new Set(orders.filter(isOpen).map((o) => o.id));
+  let run = 0;
+  for (const e of mine) {
+    if (!before(e)) continue;
+    if (e.kind !== "GOT") { run += e.amt; continue; }
+    if (e.tag === "PRE" && e.ref != null) {
+      if (e.ref === bill.ref) { if (!ownPrepaid) continue; }
+      else if (later.has(e.ref) || open.has(e.ref)) continue;
+    }
+    run -= e.amt;
+  }
+  return Math.max(0, -run);
+}
+
+/** How much of `bill` was paid before the order was delivered, for its khata row. Port of LaundryMath.paidBeforeBill. */
+export function paidBeforeBill(bill: LedgerEntry, ledger: LedgerEntry[], orders: Order[]): number {
+  const onOrder = ledger
+    .filter((e) => e.custId === bill.custId && e.kind === "GOT" && e.tag === "PRE" && e.ref != null && e.ref === bill.ref)
+    .reduce((s, e) => s + e.amt, 0);
+  return Math.min(bill.amt, Math.max(onOrder, creditBefore(bill, ledger, orders, true)));
+}
+
+/**
+ * Paid toward a delivered order, as shown to the owner: `order.paid` plus khata
+ * money already there at delivery. Only for showing: Earnings counts with
+ * `order.paid`. Port of LaundryMath.paidShown.
+ */
+export function paidShown(o: Order, ledger: LedgerEntry[], orders: Order[]): number {
+  const amt = amtOf(o);
+  if (o.status !== "DELIVERED" || o.paid >= amt) return o.paid;
+  let bill: LedgerEntry | undefined;
+  for (const e of ledger) {
+    if (e.kind !== "BILL" || e.ref !== o.id || e.custId !== o.custId) continue;
+    if (!bill || e.date > bill.date || (e.date === bill.date && e.ts > bill.ts)) bill = e;
+  }
+  if (!bill) return o.paid;
+  return Math.min(amt, o.paid + creditBefore(bill, ledger, orders, false));
+}
+
 export interface Allocation {
   cover: number; // paid this bill
   toOld: number; // cleared old baaki

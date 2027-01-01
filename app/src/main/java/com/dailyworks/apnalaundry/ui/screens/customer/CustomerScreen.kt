@@ -70,7 +70,6 @@ import com.dailyworks.apnalaundry.ui.screens.bill.sendReminderOnWhatsApp
 import com.dailyworks.apnalaundry.ui.sheets.ActiveSheet
 import com.dailyworks.apnalaundry.ui.sheets.SheetHost
 import com.dailyworks.apnalaundry.ui.theme.Tokens
-import kotlin.math.min
 
 private data class KhataRow(
     val title: String, val sub: String, val amount: String, val amtColor: Color,
@@ -231,17 +230,19 @@ private fun khataRows(state: com.dailyworks.apnalaundry.domain.LaundryState, cus
     val led = state.ledger.filter { it.custId == custId }.sortedWith(compareBy({ it.date }, { it.ts }))
     var run = 0
     val out = led.map { e ->
-        val before = run
         val whenStr = AppDate.plain(e.date).substringAfter(", ") + (if (e.time.isNotBlank()) " · ${e.time}" else "")
         var isAdd = false
+        var settled = false // a bill paid in full before delivery: nothing to warn about
         val title: String; val sub: String
         when (e.kind) {
             LedgerKind.BILL -> {
                 isAdd = true; run += e.amt
+                val paid = LaundryMath.paidBeforeBill(e, state.ledger, state.orders)
+                settled = paid >= e.amt
                 val o = Selectors.order(state, e.ref ?: -1)
                 title = tr("Bill · Order #{no}", "no" to (o?.no() ?: e.ref))
                 val desc = if (e.note.isNotBlank()) e.note else o?.let { "${Selectors.itemsLabel(it)} · ${Selectors.svcLabel(it)}" } ?: ""
-                sub = whenStr + (if (desc.isNotBlank()) " · $desc" else "") + (if (before < 0) " · " + tr("{amount} advance used", "amount" to Money.rupees(min(-before, e.amt))) else "")
+                sub = whenStr + (if (desc.isNotBlank()) " · $desc" else "") + (if (paid > 0) " · " + tr("{amount} already paid", "amount" to Money.rupees(paid)) else "")
             }
             LedgerKind.OLD -> { isAdd = true; run += e.amt; title = tr("Old khata"); sub = tr("{date} · from notebook", "date" to whenStr) }
             LedgerKind.ADJ -> { isAdd = e.amt > 0; run += e.amt; title = tr("Bill changed · Order #{no}", "no" to (Selectors.order(state, e.ref ?: -1)?.no() ?: e.ref)); sub = tr("{date} · order edited after delivery", "date" to whenStr) }
@@ -251,7 +252,7 @@ private fun khataRows(state: com.dailyworks.apnalaundry.domain.LaundryState, cus
                 sub = whenStr + (if (e.toAdv > 0) " · " + tr("{amount} kept as advance", "amount" to Money.rupees(e.toAdv)) else "")
             }
         }
-        val fg = if (isAdd) Tokens.OrangeText else Tokens.BlueText
+        val fg = if (settled) Tokens.InkSecondary else if (isAdd) Tokens.OrangeText else Tokens.BlueText
         val refOrder = e.ref?.let { Selectors.order(state, it) }
         val removal = com.dailyworks.apnalaundry.domain.KhataRemoval.plan(e, refOrder)
         KhataRow(

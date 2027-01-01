@@ -87,6 +87,49 @@ object LaundryMath {
         return b
     }
 
+    /**
+     * Money the customer had already given when [bill] (a `BILL` entry) was written: khata payments
+     * and advances, less the bills before it. What was paid in advance on another order that wasn't
+     * delivered yet belongs to that order and doesn't count. [ownPrepaid] = false leaves out what
+     * was paid in advance on this very order (that is already in `order.paid`).
+     */
+    private fun creditBefore(bill: LedgerEntry, ledger: List<LedgerEntry>, orders: List<Order>, ownPrepaid: Boolean): Int {
+        val mine = ledger.filter { it.custId == bill.custId }
+        fun before(e: LedgerEntry) = e.date < bill.date || (e.date == bill.date && e.ts < bill.ts)
+        val later = mine.filter { it.kind == LedgerKind.BILL && it.id != bill.id && !before(it) }.mapNotNull { it.ref }.toSet()
+        val open = orders.filter { isOpen(it) }.map { it.id }.toSet()
+        var run = 0
+        for (e in mine) {
+            if (!before(e)) continue
+            if (e.kind != LedgerKind.GOT) { run += e.amt; continue }
+            if (e.tag == PayTag.PRE && e.ref != null) {
+                if (e.ref == bill.ref) { if (!ownPrepaid) continue } else if (e.ref in later || e.ref in open) continue
+            }
+            run -= e.amt
+        }
+        return max(0, -run)
+    }
+
+    /** How much of [bill] was paid before the order was delivered, for its khata row. Port twin: web paidBeforeBill. */
+    fun paidBeforeBill(bill: LedgerEntry, ledger: List<LedgerEntry>, orders: List<Order>): Int {
+        val onOrder = ledger.filter { it.custId == bill.custId && it.kind == LedgerKind.GOT && it.tag == PayTag.PRE && it.ref != null && it.ref == bill.ref }.sumOf { it.amt }
+        return min(bill.amt, max(onOrder, creditBefore(bill, ledger, orders, ownPrepaid = true)))
+    }
+
+    /**
+     * Paid toward a delivered order, as shown to the owner: `order.paid` plus khata money that was
+     * already there when it was delivered (Super Star, Dec 2026: ₹600 received in the khata before
+     * delivery, yet the order said "went to khata"). Only for showing: `order.paid` stays what was
+     * collected on the order, because Earnings counts with it. Port twin: web paidShown.
+     */
+    fun paidShown(o: Order, ledger: List<LedgerEntry>, orders: List<Order>): Int {
+        val amt = amtOf(o)
+        if (o.status != OrderStatus.DELIVERED || o.paid >= amt) return o.paid
+        val bill = ledger.filter { it.kind == LedgerKind.BILL && it.ref == o.id && it.custId == o.custId }
+            .maxWithOrNull(compareBy({ it.date }, { it.ts })) ?: return o.paid
+        return min(amt, o.paid + creditBefore(bill, ledger, orders, ownPrepaid = false))
+    }
+
     data class Allocation(
         val cover: Int,      // paid this bill
         val toOld: Int,      // cleared old baaki

@@ -202,7 +202,8 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
                             if (clothes.isNotEmpty()) DetailRow(tr("Total clothes"), clothes)
                             DetailRow(tr("Total"), Money.rupees(amt), bold = true)
                             if (gst.on && gst.mode == Gst.INCL) Text(Gst.inclusiveLine(gst), style = fig(12, color = Tokens.Muted))
-                            Text(paymentText(o, amt), style = fig(13, FontWeight.SemiBold, if (o.status == OrderStatus.DELIVERED && o.paid < amt) Tokens.OrangeText else Tokens.BlueText))
+                            val paid = LaundryMath.paidShown(o, state.ledger, state.orders)
+                            Text(paymentText(o, amt, paid), style = fig(13, FontWeight.SemiBold, if (o.status == OrderStatus.DELIVERED && paid < amt) Tokens.OrangeText else Tokens.BlueText))
                         }
                     }
                     // Paying now — the same card as on the bill right after a new order (owner, 9 Nov).
@@ -264,12 +265,12 @@ fun OrderDetailScreen(shopVm: ShopViewModel, navigator: AppNavigator, orderId: I
     }
 }
 
-private fun paymentText(o: com.dailyworks.apnalaundry.domain.Order, amt: Int): String = when {
+private fun paymentText(o: com.dailyworks.apnalaundry.domain.Order, amt: Int, paid: Int): String = when {
     o.status == OrderStatus.DELIVERED -> {
-        val k = amt - o.paid
+        val k = amt - paid
         when {
             k <= 0 -> tr("Paid {amount}", "amount" to Money.rupees(amt))
-            o.paid > 0 -> tr("Paid {paid} · {due} went to khata", "paid" to Money.rupees(o.paid), "due" to Money.rupees(k))
+            paid > 0 -> tr("Paid {paid} · {due} went to khata", "paid" to Money.rupees(paid), "due" to Money.rupees(k))
             else -> tr("{amount} went to khata", "amount" to Money.rupees(amt))
         }
     }
