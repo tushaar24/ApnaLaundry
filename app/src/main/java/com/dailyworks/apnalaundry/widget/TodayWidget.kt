@@ -109,7 +109,7 @@ data class WidgetDay(
                         ).filter { it.isNotBlank() }.joinToString(" · "),
                         pill = when {
                             j.late -> tr("Late")
-                            j.pickup -> tr("To pick up")
+                            j.pickup -> tr("Pickup")
                             o.status == OrderStatus.READY -> tr("Ready")
                             else -> tr("Not ready")
                         },

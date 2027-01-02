@@ -155,7 +155,7 @@ internal fun AssistantMessage(m: AskMessage, ui: AskUi) {
                 OpenFile(m, ui, onBlue = false)
             }
             m.contact?.let { Contact(it.name, it.phone) }
-            if (about?.state == "undone") Text(tr("Undone"), style = fig(14, FontWeight.Bold, Tokens.Muted))
+            if (about?.state == "undone") Text(tr("This was taken back"), style = fig(14, FontWeight.Bold, Tokens.Muted))
             Buttons(m, about, ui)
         }
     }
@@ -190,7 +190,7 @@ private fun Became(m: AskMessage, ui: AskUi) {
             }
         }
         "sent" -> DoneText(tr("Sent ✓"))
-        "undone" -> Text(tr("Undone"), style = fig(14, FontWeight.Bold, Tokens.Muted))
+        "undone" -> Text(tr("This was taken back"), style = fig(14, FontWeight.Bold, Tokens.Muted))
         "cancelled" -> Text(tr("Not saved"), style = fig(14, FontWeight.Bold, Tokens.Muted))
     }
 }
@@ -327,7 +327,7 @@ private fun CustomersCard(m: AskMessage, card: AskCard, ui: AskUi) {
     val l = card.left
     val out = listOfNotNull(
         if (l.noPhone > 0) tr("{n} have no mobile number", "n" to l.noPhone) else null, if (l.stopped > 0) tr("{n} stopped offers", "n" to l.stopped) else null,
-        if (l.recent > 0) tr("{n} got one this week", "n" to l.recent) else null, if (l.over > 0) tr("{n} are over the limit", "n" to l.over) else null,
+        if (l.recent > 0) tr("{n} already got an offer this week", "n" to l.recent) else null, if (l.over > 0) tr("{n} are over the limit", "n" to l.over) else null,
     )
     if (out.isNotEmpty()) Text(tr("Left out: {who}", "who" to out.joinToString(", ")), style = fig(13, color = Tokens.OrangeText))
     val refused = ui.chat.refused[m.id]

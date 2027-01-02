@@ -265,7 +265,7 @@ private fun AskWelcome(onAsk: (String) -> Unit) = Column(
 
 /** In short for the row over the keyboard, and as it is asked. */
 private fun questions() = listOf(
-    tr("Due today") to tr("Which orders are to be given today?"), tr("Today's sale") to tr("How much did I earn today?"), tr("Who has baaki?") to tr("Which customers have baaki?"),
+    tr("Today's deliveries") to tr("Which orders are to be given today?"), tr("Today's sale") to tr("How much did I earn today?"), tr("Who has baaki?") to tr("Which customers have baaki?"),
     tr("Ready orders") to tr("Which orders are ready?"), tr("This month's sales") to tr("How were sales this month?"), "" to tr("What can you do?"),
 )
 

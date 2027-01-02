@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.dailyworks.apnalaundry.core.AppDate
 import com.dailyworks.apnalaundry.core.Money
+import com.dailyworks.apnalaundry.core.i18n
 import com.dailyworks.apnalaundry.core.tr
 import com.dailyworks.apnalaundry.data.PhoneContacts
 import com.dailyworks.apnalaundry.data.assistant.AskCard
@@ -158,6 +159,13 @@ internal fun AskOrderCard(m: AskMessage, card: AskCard, shop: LaundryState, work
 }
 
 private fun dated(date: String, time: String) = AppDate.short(date) + if (time.isNotBlank()) ", $time" else ""
+
+/** What the server says when a change on the card can't be made (services/laundry-app-cards.js there): in the catalogue, for [refusal]. */
+@Suppress("unused")
+private val SERVER_SAYS = listOf(
+    i18n("An order needs at least one cloth. To drop it, tap Cancel"), i18n("An order holds at most 60 kinds of clothes here"), i18n("The mobile number must have 10 digits"),
+    i18n("The weight must be more than 0"), i18n("That customer is not in the books any more"), i18n("That service is not on the rate card any more"), i18n("This was changed. Look at the card again"),
+)
 
 /** In the owner's language where the app has the words. */
 internal fun refusal(why: String): String = when (why) {
@@ -413,9 +421,9 @@ private fun MoreSheet(card: AskCard, change: Change, onDone: () -> Unit) {
     var noDate by rememberSaveable { mutableStateOf(card.deliveryDate.isBlank()) }
     AppBottomSheet(tr("More options"), onDismiss = onDone) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel(tr("Clothes come"))
+            SectionLabel(tr("Pickup"))
             Segmented(listOf(tr("At the shop") to (pickup != "HOME"), tr("Home pickup") to (pickup == "HOME"))) { pickup = if (it == 1) "HOME" else "SHOP" }
-            SectionLabel(tr("Clothes go"))
+            SectionLabel(tr("Delivery"))
             Segmented(listOf(tr("From the shop") to (delivery != "HOME"), tr("Home delivery") to (delivery == "HOME"))) { delivery = if (it == 1) "HOME" else "SHOP" }
             if (pickup == "HOME" || delivery == "HOME") FieldBox(address, { address = it.take(300) }, Modifier.fillMaxWidth(), placeholder = tr("Customer's address"), capitalization = KeyboardCapitalization.Words)
             SectionLabel(tr("Express"))

@@ -216,7 +216,7 @@ fun WidgetScreen(from: String, navigator: AppNavigator) {
             } else {
                 Box(Modifier.fillMaxWidth().rounded(20.dp).background(Wallpaper).padding(vertical = 32.dp), contentAlignment = Alignment.Center) { TinyWidget(Modifier.size(width = 200.dp, height = 120.dp), big = true) }
                 Text(tr("Today's work on your home screen"), style = bric(24, FontWeight.Bold))
-                Text(tr("See today's orders, pickups and deliveries, and speak to your shop, without opening the app."), style = fig(16, color = Tokens.InkSecondary))
+                Text(tr("See today's orders, pickups and deliveries, and ask or save by speaking, without opening the app."), style = fig(16, color = Tokens.InkSecondary))
             }
         }
         Box(Modifier.fillMaxWidth().padding(16.dp)) {
