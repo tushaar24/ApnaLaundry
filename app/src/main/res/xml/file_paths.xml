@@ -4,4 +4,6 @@
     <cache-path name="bills" path="bills/" />
     <!-- Logo photos taken with the camera (onboarding "Your bill" → Shop logo). -->
     <cache-path name="camera" path="camera/" />
+    <!-- PDFs and photos of the Ask chat, opened in another app. -->
+    <cache-path name="ask" path="ask/open/" />
 </paths>

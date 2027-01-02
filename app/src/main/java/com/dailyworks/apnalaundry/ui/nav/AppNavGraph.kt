@@ -107,7 +107,7 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             "expenses" -> navigator.openExpenses("push")
             "leads" -> navigator.openLeads("push")
             "lead" -> navigator.openLead(t.id, "push")
-            "assistant" -> if (prefs.assistantOn.first()) navigator.openAssistant("push") else navigator.openHome()
+            "assistant" -> if (prefs.assistantOn.first()) navigator.openAssistant(t.params["from"]?.takeIf { it == "widget" } ?: "push", t.params["start"]?.takeIf { it == "mic" || it == "camera" }.orEmpty()) else navigator.openHome()
             else -> navigator.openHome()
         }
     }
@@ -324,9 +324,19 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
 
         composable(
             Routes.ASSISTANT,
-            arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "home" }),
+            arguments = listOf(
+                navArgument("from") { type = NavType.StringType; defaultValue = "home" },
+                navArgument("start") { type = NavType.StringType; defaultValue = "" },
+            ),
         ) { entry ->
-            com.dailyworks.apnalaundry.ui.screens.assistant.AssistantScreen(shopVm, navigator, entry.arguments?.getString("from") ?: "home")
+            val from = entry.arguments?.getString("from") ?: "home"; val startWith = entry.arguments?.getString("start").orEmpty()
+            // On the WhatsApp assistant's engine where the server says so (1.0.38); read before anything is drawn.
+            val onServer by prefs.askServer.collectAsStateWithLifecycle(initialValue = null)
+            when (onServer) {
+                true -> com.dailyworks.apnalaundry.ui.screens.assistant.AskScreen(shopVm, navigator, from, startWith)
+                false -> com.dailyworks.apnalaundry.ui.screens.assistant.AssistantScreen(shopVm, navigator, from, startWith)
+                null -> Box(Modifier.fillMaxSize())
+            }
         }
 
         composable(

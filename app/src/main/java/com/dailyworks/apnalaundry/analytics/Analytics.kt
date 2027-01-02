@@ -837,9 +837,12 @@ object Analytics {
         track("Bill Design Saved", mapOf("template" to template, "from" to from, "changed" to changed))
 
     // ---- assistant ("Ask": Sarvam AI through our server) ----
-    /** from: nav (bottom bar — see Bottom Bar Tapped for which tab) | push; firstOrder: the shop has no order yet (Ask shows only "create your first order"). */
-    fun assistantOpened(from: String, firstOrder: Boolean? = null) =
-        track("Assistant Opened", mapOf("from" to from, "first_order" to firstOrder))
+    /**
+     * from: nav (bottom bar — see Bottom Bar Tapped for which tab) | push | widget; firstOrder: the shop has no order yet (Ask shows
+     * only "create your first order"); engine: app (tools on the phone) | server (the WhatsApp assistant's, 1.0.38).
+     */
+    fun assistantOpened(from: String, firstOrder: Boolean? = null, engine: String = "app") =
+        track("Assistant Opened", mapOf("from" to from, "first_order" to firstOrder, "engine" to engine))
 
     /** The 🔊 at the top: reading answers aloud switched on / off. */
     fun assistantSpeakToggled(on: Boolean) = track("Assistant Speak Toggled", mapOf("on" to on))
@@ -850,7 +853,7 @@ object Analytics {
     /** "New chat": the conversation cleared. messages: how many bubbles it had. */
     fun assistantNewChat(messages: Int) = track("Assistant New Chat", mapOf("messages" to messages))
 
-    /** via: text | voice | chip; chars: the question's length (never its words). */
+    /** via: text | voice | chip, and photo | file | contacts (1.0.38); chars: the question's length (never its words). */
     fun assistantAsked(via: String, chars: Int) = track("Assistant Asked", mapOf("via" to via, "chars" to chars))
 
     /** rounds: model calls; tools: tool names run, comma-separated; cards: buttons shown; ms: wait. */
@@ -879,6 +882,9 @@ object Analytics {
 
     /** The owner tapped a card's button (order saved, WhatsApp opened, order marked). */
     fun assistantCardUsed(card: String) = track("Assistant Card Used", mapOf("card" to card))
+
+    /** An order card changed by tapping on it (1.0.38). what: count | price | kilos | service | remove | add | customer | address | date | express | discount | home | note. */
+    fun assistantCardEdited(what: String) = track("Assistant Card Edited", mapOf("what" to what))
 
     // ---- billing / paywall funnel (₹2 trial hard gate) ----
     // The client fires the UI funnel; the backend fires the money-confirmed

@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
  *   mylaundry://settings                  Settings
  *   mylaundry://bill-design               Bill design
  *   mylaundry://add-shop                  Add a shop
- *   mylaundry://assistant                 Ask (Home where it isn't on)
+ *   mylaundry://assistant[?start=mic|camera]   Ask, listening at once or with the camera (1.0.38; Home where it isn't on)
  *   mylaundry://expenses                  Expenses (1.0.19; older apps open Home)
  *   mylaundry://leads                     Get customers (1.0.22; older apps open Home)
  *   mylaundry://lead/<id>                 one lead — the push for a new customer points here
@@ -105,7 +105,7 @@ object DeepLinks {
         val id = if (screen in WITH_ID) afterLang.getOrNull(1).orEmpty() else ""
         if (screen in WITH_ID && id.isEmpty()) return Target("home")
         val params = buildMap {
-            for (k in listOf("plan", "filter", "cust", "from", "period")) uri.getQueryParameter(k)?.trim()?.takeIf { it.isNotEmpty() }?.let { put(k, it.lowercase()) }
+            for (k in listOf("plan", "filter", "cust", "from", "period", "start")) uri.getQueryParameter(k)?.trim()?.takeIf { it.isNotEmpty() }?.let { put(k, it.lowercase()) }
         }
         return Target(screen, id, params)
     }

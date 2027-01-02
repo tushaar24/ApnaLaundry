@@ -25,6 +25,8 @@ data class AssistantConfig(
     val enabled: Boolean = false,
     /** The order card that fills in what's missing (VoiceOrders) is on for this owner; an older server: off. */
     val voiceOrders: Boolean = false,
+    /** Ask on the WhatsApp assistant's engine ([AskApi], 1.0.38) is on for this owner; an older server: off. */
+    val server: Boolean = false,
 )
 
 @Serializable
@@ -89,6 +91,7 @@ class AssistantApi(
         }.getOrNull() ?: return // offline: keep what was saved
         prefs.setAssistantOn(config.enabled)
         prefs.setVoiceOrders(config.enabled && config.voiceOrders)
+        prefs.setAskServer(config.enabled && config.server)
     }
 
     val voiceOrders: Flow<Boolean> = prefs.voiceOrders

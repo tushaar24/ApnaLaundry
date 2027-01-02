@@ -44,6 +44,8 @@ class AuthRepository(
     private val experiments: com.dailyworks.apnalaundry.data.experiments.ExperimentsRepository,
     private val devices: com.dailyworks.apnalaundry.data.leads.DeviceRegistrar,
     private val leads: com.dailyworks.apnalaundry.data.leads.LeadsRepository,
+    private val askChat: com.dailyworks.apnalaundry.data.assistant.AskChat,
+    private val askFiles: com.dailyworks.apnalaundry.data.assistant.AskFiles,
 ) {
     /** In-flight OTP; held by the ViewModel between the two steps. */
     sealed interface Challenge {
@@ -223,7 +225,7 @@ class AuthRepository(
         if (prevPhone != user.phone || wasStaffOnly) {
             syncManager.exclusive {
                 shops.forgetExtraShops() // back on the main shop, extra shops' data gone
-                repo.clearAll()
+                repo.clearAll(); askChat.clear(); askFiles.clear()
                 prefs.resetSyncState() // checkpoints, sync v2 positions, number blocks: the old account's
                 prefs.setSetupDone(false)
             }
@@ -312,7 +314,7 @@ class AuthRepository(
         val prevPhone = prefs.userPhone.first()
         if (prevPhone != null && prevPhone != phone) {
             shops.forgetExtraShops()
-            repo.clearAll()
+            repo.clearAll(); askChat.clear(); askFiles.clear()
             prefs.resetSyncState()
             prefs.setSetupDone(false)
         }
@@ -323,7 +325,7 @@ class AuthRepository(
         val first = contexts.firstOrNull() ?: throw AuthException(i18n("Verification failed — try again"))
         if (held != first.staffId) {
             shops.forgetExtraShops()
-            repo.clearAll()
+            repo.clearAll(); askChat.clear(); askFiles.clear()
             prefs.resetSyncState() // the main database now holds another shop: start its sync afresh
         }
         prefs.setCredentials(
@@ -385,7 +387,7 @@ class AuthRepository(
         if (main.staff == null) return
         syncManager.exclusive {
             shops.forgetExtraShops()
-            repo.clearAll()
+            repo.clearAll(); askChat.clear(); askFiles.clear()
             prefs.resetSyncState()
             prefs.setSetupDone(false)
         }
@@ -411,6 +413,7 @@ class AuthRepository(
         // Get customers (1.0.22): this phone stops getting the account's lead pushes; its leads go.
         runCatching { devices.forget() }
         leads.clear()
+        askChat.clear(); askFiles.clear()
         Analytics.loggedOut()
         CrashReporting.setUser(null)
         MetaEvents.clearIdentity()

@@ -401,6 +401,7 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
             NavTab.ORDERS, itemModifier = { Modifier.spotlightTarget(targets, "nav_${it.name}") },
             newOrderModifier = Modifier.spotlightTarget(targets, "new_order"),
             onNewOrder = if (noOrders) null else ({ startNewOrder("home") }),
+            onAsk = { start -> navigator.openAssistant("nav", start) },
         ) { query = ""; navigator.selectTab(it) }
     }
 
