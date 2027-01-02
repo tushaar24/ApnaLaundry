@@ -1,0 +1,79 @@
+{
+ "status": 200,
+ "success": true,
+ "messages": [
+  {
+   "id": "cmydqsgp100187dharfenl1mb",
+   "at": 1798853267846,
+   "from": "me",
+   "text": "Lucky Hostel ke saare order de diye",
+   "kind": "text",
+   "done": true,
+   "clientId": "393c4d5a-f9fb-4474-ac22-ef92dd67b906"
+  },
+  {
+   "id": "cmydqsk1u001o7dhadn3s43jv",
+   "at": 1798853272195,
+   "from": "assistant",
+   "text": "*#3126* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3125* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3124* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3123* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3122* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3121* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3120* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3119* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3118* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3117* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3116* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki\n\n*#3115* · Lucky Hostel · ₹100\nTaiyar → Delivered\n₹100 lena baaki",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:pay:cash",
+     "title": "Cash"
+    },
+    {
+     "id": "wx:pay:upi",
+     "title": "UPI"
+    },
+    {
+     "id": "wx:split",
+     "title": "Cash + UPI"
+    },
+    {
+     "id": "wx:pay:khata",
+     "title": "Khate mein"
+    },
+    {
+     "id": "wx:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "card": {
+    "del": false,
+    "one": false,
+    "pay": 1200,
+    "kind": "change"
+   }
+  },
+  {
+   "id": "cmydqsk2p001r7dha8yze55kx",
+   "at": 1798853272225,
+   "from": "me",
+   "text": "Khate mein",
+   "kind": "tap",
+   "done": true,
+   "clientId": "4b361093-6812-469d-8402-250b8fbcfae4"
+  },
+  {
+   "id": "cmydqsk79001s7dhaibdezowr",
+   "at": 1798853272389,
+   "from": "assistant",
+   "text": "✅ Save ho gaya\n\n*#3126* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3125* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3124* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3123* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3122* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3121* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3120* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3119* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3118* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3117* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3116* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki\n\n*#3115* · Lucky Hostel · ₹100\nTaiyar → Delivered\nIske baad khata: ₹1,200 baaki",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:undo",
+     "title": "Wapas karo"
+    }
+   ],
+   "about": "cmydqsk1u001o7dhadn3s43jv"
+  }
+ ],
+ "more": false,
+ "at": 1798853272391,
+ "busy": false
+}

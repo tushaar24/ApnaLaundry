@@ -1,0 +1,154 @@
+{
+ "status": 200,
+ "success": true,
+ "messages": [
+  {
+   "id": "cmydqsmua002a7dha3fvfvw5z",
+   "at": 1798853275810,
+   "from": "me",
+   "text": "Lavanya Limaye ke 3 shirt wash and iron",
+   "kind": "text",
+   "done": true,
+   "clientId": "8cd669a0-2475-4c2a-b144-9de6ac03cee0"
+  },
+  {
+   "id": "cmydqsnzl002d7dha56uvvfcb",
+   "at": 1798853277297,
+   "from": "assistant",
+   "text": "*Lavanya Limaye* · 5000001010\n_Wash & Iron_\n• 5 × Shirt — ₹125\n*Total: ₹125*",
+   "kind": "text",
+   "lang": "en",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Save order"
+    },
+    {
+     "id": "vo:service",
+     "title": "Change service"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3157",
+   "orderId": 3157,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:wi",
+      "qty": 5,
+      "item": "Shirt",
+      "price": 25,
+      "amount": 125,
+      "weight": false,
+      "clothes": [],
+      "service": "Wash & Iron",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "wi"
+     }
+    ],
+    "ready": true,
+    "total": 125,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k10",
+     "kind": "saved",
+     "name": "Lavanya Limaye",
+     "phone": "5000001010"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "wi",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqspld00307dhak7tjfm0o",
+   "at": 1798853279377,
+   "from": "me",
+   "text": "Save order",
+   "kind": "tap",
+   "done": true,
+   "clientId": "c24820cb-3037-44c6-8f2b-105c7ab03070"
+  },
+  {
+   "id": "cmydqspmz00327dhavbo4whui",
+   "at": 1798853279436,
+   "from": "assistant",
+   "text": "✅ Order #3157 saved\n*Lavanya Limaye* · ₹125",
+   "kind": "text",
+   "lang": "en",
+   "buttons": [
+    {
+     "id": "wx:bill:3157",
+     "title": "Send bill"
+    }
+   ]
+  }
+ ],
+ "more": false,
+ "at": 1798853279439,
+ "busy": false
+}

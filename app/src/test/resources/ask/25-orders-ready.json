@@ -1,0 +1,67 @@
+{
+ "status": 200,
+ "success": true,
+ "messages": [
+  {
+   "id": "cmydqsgjv00127dhaozuzmdpf",
+   "at": 1798853267659,
+   "from": "me",
+   "text": "Tillu Pehelwan ke saare order ready kar do",
+   "kind": "text",
+   "done": true,
+   "clientId": "a43e14b5-027d-4dff-919b-877efe2931dc"
+  },
+  {
+   "id": "cmydqsj8j001e7dhakm4dfsvb",
+   "at": 1798853271140,
+   "from": "assistant",
+   "text": "*#3114* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3113* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3112* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3111* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3110* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3109* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3108* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3107* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3106* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3105* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3104* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3103* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3102* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3101* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3100* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3099* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3098* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3097* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3096* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3095* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3094* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3093* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3092* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3091* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3090* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:save",
+     "title": "Save karo"
+    },
+    {
+     "id": "wx:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "card": {
+    "del": false,
+    "one": false,
+    "pay": 0,
+    "kind": "change"
+   }
+  },
+  {
+   "id": "cmydqsj9b001h7dhaflu0c255",
+   "at": 1798853271168,
+   "from": "me",
+   "text": "Save karo",
+   "kind": "tap",
+   "done": true,
+   "clientId": "d23d97c3-ad9a-4c80-ad91-ac349c392ffc"
+  },
+  {
+   "id": "cmydqsje8001i7dhairhatd7d",
+   "at": 1798853271344,
+   "from": "assistant",
+   "text": "✅ Save ho gaya\n\n*#3114* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3113* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3112* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3111* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3110* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3109* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3108* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3107* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3106* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3105* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3104* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3103* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3102* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3101* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3100* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3099* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3098* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3097* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3096* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3095* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3094* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3093* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3092* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3091* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar\n\n*#3090* · Tillu Pehelwan · ₹50\nMil gaya → Taiyar",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:undo",
+     "title": "Wapas karo"
+    }
+   ],
+   "about": "cmydqsj8j001e7dhakm4dfsvb"
+  }
+ ],
+ "more": false,
+ "at": 1798853271346,
+ "busy": false
+}
