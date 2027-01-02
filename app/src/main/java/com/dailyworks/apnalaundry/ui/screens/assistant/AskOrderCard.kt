@@ -258,7 +258,7 @@ private fun CustomerSheet(card: AskCard, shop: LaundryState, change: Change, onD
     var adding by rememberSaveable { mutableStateOf(false) }
     val digits = q.filter { it.isDigit() }
     val found = remember(q, shop.customers) {
-        shop.customers.filter { q.isBlank() || it.name.contains(q.trim(), ignoreCase = true) || (digits.length >= 3 && it.phone.contains(digits)) }.sortedBy { it.agoRank }.take(200)
+        shop.customers.filter { q.isBlank() || it.name.contains(q.trim(), ignoreCase = true) || (digits.length >= 3 && it.phone.contains(digits)) }.sortedBy { it.agoRank }
     }
     AppBottomSheet(if (adding) tr("New customer") else tr("Whose order is it?"), onDismiss = onDone) {
         if (adding) {

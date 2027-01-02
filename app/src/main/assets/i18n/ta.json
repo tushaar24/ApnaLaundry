@@ -845,7 +845,7 @@
  "Orders are saved and messages sent only when you tap the button.": "நீங்கள் பட்டனை தட்டினால் மட்டுமே ஆர்டர்கள் சேமிக்கப்பட்டு மெசேஜ்கள் அனுப்பப்படும்.",
  "Orders on {date}": "{date}-ல் ஆர்டர்கள்",
  "Orders taken": "Orders எடுக்கப்பட்டது",
- "Orders today": "இன்னைக்கு ஆர்டர்கள்",
+ "Orders today": "இன்றைய ஆர்டர்",
  "Orders tomorrow": "நாளைக்கு ஆர்டர்கள்",
  "Orders yesterday": "நேற்று ஆர்டர்கள்",
  "Orders · {n}": "ஆர்டர்கள் · {n}",
