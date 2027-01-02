@@ -15,10 +15,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -103,16 +109,13 @@ internal fun AskOrderCard(m: AskMessage, card: AskCard, shop: LaundryState, work
         AmountRow(card.customer?.name.orEmpty(), Money.rupees(card.total), bold = true)
         return
     }
-    if (open && card.says.isNotEmpty()) Doubt(card.says)
-    Who(m, card, open, change, say) { sheet = "customer" }
+    Who(card, open) { sheet = "customer" }
     Line1()
-
-    if (open && card.missing == "service") ServicePicks(m, card, vm, change)
     if (card.lines.isEmpty()) Text(tr("Pickup — count the clothes when you get them"), style = fig(14, color = Tokens.Muted))
     var service = ""
     card.lines.forEach { l ->
         if (l.service != service && !l.weight) { service = l.service; Text(l.service, style = fig(13, FontWeight.Bold, Tokens.InkSecondary)) }
-        if (l.weight) WeightRow(l, open, change) { sheet = "line:${l.key}" } else PieceRow(l, open, change) { sheet = "line:${l.key}" }
+        if (l.weight) WeightRow(l, open) { sheet = "line:${l.key}" } else PieceRow(l, open, change) { sheet = "line:${l.key}" }
     }
     if (open) Text("+ " + tr("Add clothes"), style = fig(15, FontWeight.Bold, Tokens.Blue), modifier = Modifier.heightIn(min = 44.dp).tap { sheet = "add" }.padding(vertical = 10.dp))
 
@@ -121,28 +124,28 @@ internal fun AskOrderCard(m: AskMessage, card: AskCard, shop: LaundryState, work
     if (card.fee > 0) AmountRow(tr("Pickup / delivery charge"), Money.rupees(card.fee))
     if (card.discount > 0) AmountRow(if (card.discountPct > 0) tr("Discount {pct}%", "pct" to card.discountPct) else tr("Discount"), "−" + Money.rupees(card.discount))
     Line1()
-    Box(Modifier.alpha(if (working == null) 1f else 0.45f)) { AmountRow(if (card.gst > 0) tr("Total (with GST)") else tr("Total"), Money.rupees(card.total) + if (card.missing == "price" || card.missing == "kilos") " + ?" else "", bold = true) }
+    Box(Modifier.alpha(if (working == null) 1f else 0.45f)) { AmountRow(if (card.gst) tr("Total (with GST)") else tr("Total"), Money.rupees(card.total) + if (card.missing == "price" || card.missing == "kilos") " + ?" else "", bold = true) }
 
     if (home) Text(
         listOfNotNull(if (card.pickup == "HOME") tr("Home pickup") else null, if (card.delivery == "HOME") tr("Home delivery") else null).joinToString(" · ") + if (card.address.isNotBlank()) " — ${card.address}" else "",
         style = fig(13, color = Tokens.InkSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis,
     )
     if (card.pickupDate.isNotBlank()) Text(tr("Pickup {date}", "date" to dated(card.pickupDate, card.pickupTime)), style = fig(13, color = Tokens.InkSecondary))
-    if (open && card.missing == "address") AnswerField(tr("Customer's address"), card.address, words = true) { v -> change("address", {}, one { put("address", v) }) }
     if (card.note.isNotBlank()) Text(tr("Note: {note}", "note" to card.note), style = fig(13, color = Tokens.InkSecondary))
     card.also.forEach { Text(it, style = fig(13, color = Tokens.InkSecondary)) }
 
     if (!open) {
-        if (card.deliveryDate.isNotBlank()) Text(tr("Ready by {date}", "date" to dated(card.deliveryDate, card.deliveryTime)), style = fig(14, FontWeight.SemiBold, Tokens.InkSecondary))
+        if (card.deliveryDate.isNotBlank()) Text(dated(card.deliveryDate, card.deliveryTime), style = fig(14, FontWeight.SemiBold, Tokens.InkSecondary))
         return
     }
     val context = LocalContext.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SmallPick(if (card.deliveryDate.isNotBlank()) "📅 " + tr("Ready by {date}", "date" to dated(card.deliveryDate, card.deliveryTime)) else "📅 " + tr("No delivery date")) {
+        SmallPick(if (card.deliveryDate.isNotBlank()) dated(card.deliveryDate, card.deliveryTime) else tr("No delivery date"), Icons.Outlined.CalendarMonth) {
             showDatePicker(context, card.deliveryDate.ifBlank { AppDate.add(AppDate.TODAY, 1) }, null) { d -> change("date", {}, one { put("deliveryDate", d) }) }
         }
-        SmallPick(tr("More options")) { sheet = "more" }
+        SmallPick(tr("More options"), Icons.Outlined.Tune) { sheet = "more" }
     }
+    if (card.says.isNotEmpty() || card.missing != null) Question(m, card, vm, change, say)
     if (refused != null) Text(refusal(refused), style = fig(14, FontWeight.SemiBold, Tokens.OrangeText))
     actions()
 
@@ -168,23 +171,39 @@ internal fun refusal(why: String): String = when (why) {
 @Composable
 private fun Line1() = Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.Divider))
 
-/** The question of the card, or what was noticed about the order. */
+/**
+ * The question of the card, or what was noticed about the order, right above its buttons and with the field for the
+ * answer: one thing at a time, and never further up than the screen reaches.
+ */
 @Composable
-private fun Doubt(says: List<String>) = Column(
-    Modifier.fillMaxWidth().rounded(12.dp).background(Tokens.OrangeLight).border(1.dp, Tokens.OrangeBorder, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
-    verticalArrangement = Arrangement.spacedBy(4.dp),
-) { says.forEach { Text(AskWords.plain(it), style = fig(14, FontWeight.SemiBold, Tokens.OrangeText)) } }
+private fun Question(m: AskMessage, card: AskCard, vm: AskViewModel, change: Change, say: (String) -> Unit) = Column(
+    Modifier.fillMaxWidth().rounded(12.dp).background(Tokens.OrangeLight).border(1.dp, Tokens.OrangeBorder, RoundedCornerShape(12.dp)).padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    card.says.forEach { Text(AskWords.plain(it), style = fig(14, FontWeight.SemiBold, Tokens.OrangeText)) }
+    val c = card.customer
+    fun person(name: String, phone: String) = change("customer", {}, one { putJsonObject("customer") { put("name", name); put("phone", phone) } })
+    when (card.missing) {
+        "customer" -> {
+            c?.from?.forEach { p -> AskOption(p.name, Selectors.fmtPhone(p.phone), false) { change("customer", {}, one { put("custId", p.id) }) } }
+            AskOption("+ " + tr("New customer"), c?.name.orEmpty(), false) { person(c?.name.orEmpty(), "") }
+        }
+        "service" -> ServicePicks(m, card, vm, change)
+        "name" -> AnswerField(tr("Customer's name"), "", words = true) { v -> person(v, c?.phone.orEmpty()) }
+        "phone" -> PhoneAnswer(c?.phone.orEmpty(), say) { name, phone -> person(c?.name.orEmpty().ifBlank { name }, phone) }
+        "kilos" -> card.lines.firstOrNull { it.asksKilos }?.let { l -> NumberAnswer(l.service, null, "kg", decimal = true) { v -> change("kilos", {}) { now -> now.row(l)?.let { r -> buildJsonObject { put("line", r.key); put("kilos", v) } } } } }
+        "price" -> card.lines.firstOrNull { it.asksPrice }?.let { l ->
+            NumberAnswer(if (l.weight) tr("{name}: price of 1 kg", "name" to l.service) else tr("{name}: price of 1 piece", "name" to l.item), "₹", null) { v -> change("price", {}) { now -> now.row(l)?.let { r -> buildJsonObject { put("line", r.key); put("price", v.toInt()) } } } }
+        }
+        "address" -> AnswerField(tr("Customer's address"), card.address, words = true) { v -> change("address", {}, one { put("address", v) }) }
+    }
+}
 
 // ---------------- the customer ----------------
 
 @Composable
-private fun Who(m: AskMessage, card: AskCard, open: Boolean, change: Change, say: (String) -> Unit, onChange: () -> Unit) {
+private fun Who(card: AskCard, open: Boolean, onChange: () -> Unit) {
     val c = card.customer ?: return
-    if (open && c.kind == "choose") {
-        c.from.forEach { p -> AskOption(p.name, Selectors.fmtPhone(p.phone), false) { change("customer", {}, one { put("custId", p.id) }) } }
-        AskOption(tr("New customer"), c.name, false) { change("customer", {}, one { putJsonObject("customer") { put("name", c.name) } }) }
-        return
-    }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(c.name.ifBlank { "?" }, style = fig(16, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -192,11 +211,6 @@ private fun Who(m: AskMessage, card: AskCard, open: Boolean, change: Change, say
         }
         if (c.kind == "new") Tag(tr("New customer"))
         if (open) Text(tr("Change"), style = fig(15, FontWeight.Bold, Tokens.Blue), modifier = Modifier.heightIn(min = 44.dp).tap(onClick = onChange).padding(vertical = 11.dp, horizontal = 4.dp))
-    }
-    if (!open || c.kind != "new") return
-    if (card.missing == "name") AnswerField(tr("Customer's name"), "", words = true) { v -> change("customer", {}, one { putJsonObject("customer") { put("name", v); put("phone", c.phone) } }) }
-    if (card.missing == "phone" || card.missing == "name" && c.phone.length != 10) {
-        PhoneAnswer(c.phone, say) { name, phone -> change("customer", {}, one { putJsonObject("customer") { put("name", c.name.ifBlank { name }); put("phone", phone) } }) }
     }
 }
 
@@ -283,23 +297,19 @@ private fun PieceRow(l: AskLine, open: Boolean, change: Change, onOpen: () -> Un
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f).tap(onClick = onOpen)) {
             Text(l.item, style = fig(15, FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!l.asksPrice) Text("${Money.rupees(l.price)} × $qty = ${Money.rupees(l.price * qty)}", style = fig(13, color = Tokens.InkSecondary))
+            Text(if (l.asksPrice) "₹ ?" else "${Money.rupees(l.price)} × $qty = ${Money.rupees(l.price * qty)}", style = fig(13, if (l.asksPrice) FontWeight.Bold else FontWeight.Normal, if (l.asksPrice) Tokens.OrangeText else Tokens.InkSecondary))
         }
         Stepper(qty, l.item, onDec = { typed = (qty - 1).coerceAtLeast(0) }, onInc = { typed = qty + 1 }, onType = { typed = it })
     }
-    if (l.asksPrice) NumberAnswer(tr("Price of 1 piece?"), "₹", null) { v -> change("price", {}) { c -> c.row(l)?.let { r -> buildJsonObject { put("line", r.key); put("price", v.toInt()) } } } }
 }
 
 @Composable
-private fun WeightRow(l: AskLine, open: Boolean, change: Change, onOpen: () -> Unit) {
+private fun WeightRow(l: AskLine, open: Boolean, onOpen: () -> Unit) {
     val label = if (l.kg > 0) tr("{service} · {kg} kg", "service" to l.service, "kg" to Selectors.trimKg(l.kg)) else l.service
     Column(Modifier.fillMaxWidth().then(if (open) Modifier.tap(onClick = onOpen) else Modifier), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         AmountRow(label, if (l.asksKilos || l.asksPrice) "₹ ?" else Money.rupees(l.amount))
         if (l.clothes.isNotEmpty()) Text(l.clothes.joinToString(", ") { "${it.name} × ${it.qty}" }, style = fig(13, color = Tokens.InkSecondary))
     }
-    if (!open) return
-    if (l.asksKilos) NumberAnswer(tr("How many kilos?"), null, "kg", decimal = true) { v -> change("kilos", {}) { c -> c.row(l)?.let { r -> buildJsonObject { put("line", r.key); put("kilos", v) } } } }
-    else if (l.asksPrice) NumberAnswer(tr("Price of 1 kg?"), "₹", null) { v -> change("price", {}) { c -> c.row(l)?.let { r -> buildJsonObject { put("line", r.key); put("price", v.toInt()) } } } }
 }
 
 /** A tap on a cloth: its service, its price, or off the order. */
@@ -481,9 +491,10 @@ internal fun AskPick(label: String, selected: Boolean, onClick: () -> Unit) = Bo
 ) { Text(label, style = fig(14, FontWeight.Bold, if (selected) Tokens.BlueText else Tokens.Ink)) }
 
 @Composable
-private fun SmallPick(label: String, onClick: () -> Unit) = Box(
-    Modifier.heightIn(min = 44.dp).rounded(12.dp).background(Tokens.NeutralFill).tap(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), contentAlignment = Alignment.Center,
-) { Text(label, style = fig(14, FontWeight.Bold)) }
+private fun SmallPick(label: String, icon: ImageVector, onClick: () -> Unit) = Row(
+    Modifier.heightIn(min = 44.dp).rounded(12.dp).background(Tokens.NeutralFill).tap(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+) { Icon(icon, null, tint = Tokens.InkSecondary, modifier = Modifier.size(18.dp)); Text(label, style = fig(14, FontWeight.Bold)) }
 
 @Composable
 internal fun AskOption(title: String, detail: String, selected: Boolean, onClick: () -> Unit) = Column(

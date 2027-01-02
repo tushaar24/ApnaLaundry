@@ -27,8 +27,10 @@ object AskRows {
     fun of(s: AskChat.State, zone: ZoneId = ZoneId.systemDefault()): List<AskRowItem> = buildList {
         var day: LocalDate? = null
         fun on(at: Long) { val d = Instant.ofEpochMilli(at).atZone(zone).toLocalDate(); if (d != day) { day = d; add(AskRowItem.Day(d)) } }
+        // A change that was saved is told in full by the message after it: the card itself goes.
+        val told = s.messages.mapNotNull { it.about.ifEmpty { null } }.toSet()
         s.messages.forEach { m ->
-            if (hidden(m)) return@forEach
+            if (hidden(m) || (m.id in told && m.card?.kind == "change" && m.state != "open")) return@forEach
             on(m.at); add(AskRowItem.Message(m))
         }
         s.outgoing.forEach { o -> if (o.kind != "tap") { on(o.at); add(AskRowItem.Going(o)) } }
@@ -54,6 +56,13 @@ object AskRows {
         b.id == "wx:save" && m.card?.del == true -> Look.DELETE
         b.id == "vo:save" || b.id == "wx:save" || b.id.startsWith("cm:send") -> Look.MAIN
         else -> Look.PLAIN
+    }
+
+    /** Two short buttons beside each other, a long or important one alone. */
+    fun pairs(buttons: List<AskButton>, m: AskMessage): List<List<AskButton>> = buildList {
+        var i = 0
+        fun small(n: Int) = buttons.getOrNull(n)?.let { it.title.length <= 15 && look(it, m) == Look.PLAIN } == true
+        while (i < buttons.size) { val n = if (small(i) && small(i + 1)) 2 else 1; add(buttons.subList(i, i + n)); i += n }
     }
 
     /** What is read out loud: an answer's words; of a card only its question. */

@@ -259,12 +259,14 @@ private fun AskWelcome(onAsk: (String) -> Unit) = Column(
     Box(Modifier.size(64.dp).rounded(999.dp).background(Tokens.BlueLight), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Mic, null, tint = Tokens.Blue, modifier = Modifier.size(32.dp)) }
     Text(tr("Say it, and it is done"), style = bric(24, FontWeight.Bold))
     Text(tr("Speak, type, or send a photo of a bill, a rate list or your diary. For example:"), style = fig(16, color = Tokens.InkSecondary))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { questions().forEach { q -> AskPick(q, false) { onAsk(q) } } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { questions().forEach { (_, q) -> AskPick(q, false) { onAsk(q) } } }
     Text(tr("Orders are saved and messages sent only when you tap the button."), style = fig(13, color = Tokens.Muted))
 }
 
+/** In short for the row over the keyboard, and as it is asked. */
 private fun questions() = listOf(
-    tr("Which orders are to be given today?"), tr("How much did I earn today?"), tr("Which customers have baaki?"), tr("Which orders are ready?"), tr("How were sales this month?"), tr("What can you do?"),
+    tr("Due today") to tr("Which orders are to be given today?"), tr("Today's sale") to tr("How much did I earn today?"), tr("Who has baaki?") to tr("Which customers have baaki?"),
+    tr("Ready orders") to tr("Which orders are ready?"), tr("This month's sales") to tr("How were sales this month?"), "" to tr("What can you do?"),
 )
 
 /** The daily questions, one tap away for who doesn't like to type. */
@@ -274,7 +276,7 @@ private fun Shortcuts(onAsk: (String) -> Unit) = Row(
 ) {
     val menu = tr("Menu")
     AskPick("☰ $menu", false) { onAsk("menu") }
-    questions().dropLast(1).forEach { q -> AskPick(q, false) { onAsk(q) } }
+    questions().dropLast(1).forEach { (short, q) -> AskPick(short, false) { onAsk(q) } }
 }
 
 // ---------------- writing ----------------

@@ -186,6 +186,7 @@ class AskChatTest {
         assertEquals(2, AskRows.buttons(told, order("saved")).size)
         assertEquals(0, AskRows.buttons(told, order("undone")).size)
         assertEquals(0, AskRows.buttons(order("saved"), null).size)
+        assertEquals(listOf(2, 1, 1), AskRows.pairs(listOf("Bill", "Undo", "A very long button about the customer", "More").mapIndexed { i, t -> AskButton("wx:$i", t) }, AskMessage()).map { it.size })
         assertEquals(2, AskRows.buttons(order(), null).size)
     }
 

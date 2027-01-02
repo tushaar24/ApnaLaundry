@@ -20,7 +20,13 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.contentType
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -60,7 +66,7 @@ data class AskCard(
     val fee: Int = 0,
     val discount: Int = 0,
     val discountPct: Int = 0,
-    val gst: Int = 0,
+    val gst: Boolean = false,
     val total: Int = 0,
     val note: String = "",
     val billNo: String = "",
@@ -129,13 +135,28 @@ data class AskMessage(
 
 @Serializable
 data class AskPage(
-    val success: Boolean = false, val messages: List<AskMessage> = emptyList(), val more: Boolean = false,
+    val success: Boolean = false, @Serializable(with = EachMessage::class) val messages: List<AskMessage> = emptyList(), val more: Boolean = false,
     /** The newest change in it: what /updates goes on from. */
     val at: Long = 0, val busy: Boolean = false,
     /** Something was written to the books: this phone fetches it. */
     val sync: Boolean = false,
     val message: String? = null, val code: String? = null,
 )
+
+/**
+ * Message by message: one that this app can't read (a newer server) is shown by its words alone, or left out, and never
+ * takes the rest of the chat with it.
+ */
+internal object EachMessage : KSerializer<List<AskMessage>> {
+    private val each = ListSerializer(JsonElement.serializer())
+    override val descriptor = each.descriptor
+    override fun serialize(encoder: Encoder, value: List<AskMessage>) = ListSerializer(AskMessage.serializer()).serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): List<AskMessage> {
+        val json = (decoder as JsonDecoder).json
+        fun read(e: JsonElement) = runCatching { json.decodeFromJsonElement(AskMessage.serializer(), e) }.getOrNull()
+        return each.deserialize(decoder).mapNotNull { e -> read(e) ?: (e as? JsonObject)?.let { read(JsonObject(it - "card")) } }
+    }
+}
 
 @Serializable data class AskSent(val success: Boolean = false, val message: AskMessage? = null)
 @Serializable private data class AskProblem(val message: String = "", val code: String = "")

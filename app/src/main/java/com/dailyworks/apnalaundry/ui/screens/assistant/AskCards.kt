@@ -155,6 +155,7 @@ internal fun AssistantMessage(m: AskMessage, ui: AskUi) {
                 OpenFile(m, ui, onBlue = false)
             }
             m.contact?.let { Contact(it.name, it.phone) }
+            if (about?.state == "undone") Text(tr("Undone"), style = fig(14, FontWeight.Bold, Tokens.Muted))
             Buttons(m, about, ui)
         }
     }
@@ -249,12 +250,16 @@ private fun Buttons(m: AskMessage, about: AskMessage?, ui: AskUi) {
     val (quiet, others) = shown.partition { AskRows.look(it, m) == AskRows.Look.QUIET }
     val refused = ui.chat.refused[m.id]?.takeIf { m.state != "open" }
     if (refused != null) Text(refusal(refused), style = fig(14, FontWeight.SemiBold, Tokens.OrangeText))
-    others.forEach { b ->
-        val title = if (working == b.id) tr("One moment…") else b.title
-        when (AskRows.look(b, m)) {
-            AskRows.Look.MAIN -> PrimaryButton(title, height = 52.dp, enabled = working == null) { ui.vm.tap(m, b.id, b.title) }
-            AskRows.Look.DELETE -> PrimaryButton(title, height = 52.dp, enabled = working == null, bg = Tokens.DeleteRed) { ui.vm.tap(m, b.id, b.title) }
-            else -> OutlineButton(title, Modifier.fillMaxWidth(), height = 48.dp, bg = Tokens.Card) { ui.vm.tap(m, b.id, b.title) }
+    AskRows.pairs(others, m).forEach { pair ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { b ->
+                val title = if (working == b.id) tr("One moment…") else b.title
+                when (AskRows.look(b, m)) {
+                    AskRows.Look.MAIN -> PrimaryButton(title, Modifier.weight(1f), height = 52.dp, enabled = working == null) { ui.vm.tap(m, b.id, b.title) }
+                    AskRows.Look.DELETE -> PrimaryButton(title, Modifier.weight(1f), height = 52.dp, enabled = working == null, bg = Tokens.DeleteRed) { ui.vm.tap(m, b.id, b.title) }
+                    else -> OutlineButton(title, Modifier.weight(1f), height = 48.dp, bg = Tokens.Card) { ui.vm.tap(m, b.id, b.title) }
+                }
+            }
         }
     }
     m.list?.takeIf { it.rows.isNotEmpty() && (m.state.isEmpty() || m.state == "open") }?.let { Choices(it, m, working, ui) }
@@ -284,7 +289,7 @@ private fun Choices(list: AskList, m: AskMessage, working: String?, ui: AskUi) {
         return
     }
     var open by rememberSaveable(m.id) { mutableStateOf(false) }
-    OutlineButton("${list.title} (${list.rows.size})", Modifier.fillMaxWidth(), height = 48.dp, bg = Tokens.Card) { open = true }
+    OutlineButton(list.title, Modifier.fillMaxWidth(), height = 48.dp, bg = Tokens.Card) { open = true }
     if (!open) return
     var q by rememberSaveable(m.id) { mutableStateOf("") }
     val rows = remember(q, list) { list.rows.filter { r -> q.isBlank() || r.title.contains(q.trim(), true) || r.description.contains(q.trim(), true) } }
