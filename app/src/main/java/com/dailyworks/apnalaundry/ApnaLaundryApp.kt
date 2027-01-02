@@ -54,6 +54,7 @@ class ApnaLaundryApp : Application() {
         // new account seeds after its first login (AuthRepository.verifyOtp).
         val prefs: Prefs = get()
         val scheduler: SyncScheduler = get()
+        CoroutineScope(Dispatchers.IO).launch { get<com.dailyworks.apnalaundry.widget.WidgetUpdater>().start() }
         CoroutineScope(Dispatchers.IO).launch {
             if (prefs.loggedIn.first()) {
                 CrashReporting.setUser(prefs.userId.first())

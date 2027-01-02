@@ -204,14 +204,14 @@ fun BottomNav(
     }
 }
 
-/** "Ask or say it…", with the camera and a white microphone in it. */
+/** "Ask, or say an order", with the camera and a white microphone in it. */
 @Composable
 private fun AskBar(modifier: Modifier, onAsk: (String) -> Unit) = Row(
     Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp).then(modifier).height(56.dp).rounded(999.dp).background(Tokens.Ink)
         .tap { onAsk("") }.padding(start = 20.dp, end = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(tr("Ask or say anything…"), style = fig(17, FontWeight.SemiBold, Tokens.OnDarkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Text(tr("Ask, or say an order"), style = fig(17, FontWeight.SemiBold, Tokens.OnDarkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     Box(Modifier.size(48.dp).tap { onAsk("camera") }, contentAlignment = Alignment.Center) {
         Icon(androidx.compose.material.icons.Icons.Outlined.PhotoCamera, tr("Take photo"), tint = Tokens.OnDarkMuted, modifier = Modifier.size(24.dp))
     }

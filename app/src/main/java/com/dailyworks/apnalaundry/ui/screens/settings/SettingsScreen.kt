@@ -139,6 +139,9 @@ fun SettingsScreen(shopVm: ShopViewModel, navigator: AppNavigator, onLogout: (on
                 }
             }
 
+            // The home screen widget (1.0.38)
+            com.dailyworks.apnalaundry.ui.screens.widget.WidgetSettingsRow(navigator)
+
             // Expenses (1.0.19)
             if (acc.can(com.dailyworks.apnalaundry.domain.StaffPermission.EXPENSES)) AppCard {
                 Row(

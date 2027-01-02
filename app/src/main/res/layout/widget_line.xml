@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget in one line: three numbers and the mic. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="18dp"
+    android:paddingRight="10dp">
+
+        <LinearLayout
+            android:id="@+id/orders"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <TextView android:id="@+id/orders_n" style="@style/Widget.Day.Number" android:textSize="24sp" />
+
+            <TextView android:id="@+id/orders_t" style="@style/Widget.Day.Label" android:layout_width="match_parent" android:paddingRight="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/pickups"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+
+                <TextView android:id="@+id/pickups_n" style="@style/Widget.Day.Number" android:textSize="24sp" />
+
+                <ImageView android:id="@+id/pickups_i" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginLeft="2dp" android:importantForAccessibility="no" android:src="@drawable/widget_ic_up" android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/pickups_t" style="@style/Widget.Day.Label" android:layout_width="match_parent" android:paddingRight="6dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/give"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+
+                <TextView android:id="@+id/give_n" style="@style/Widget.Day.Number" android:textSize="24sp" />
+
+                <ImageView android:id="@+id/give_i" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginLeft="2dp" android:importantForAccessibility="no" android:src="@drawable/widget_ic_down" android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/give_t" style="@style/Widget.Day.Label" android:layout_width="match_parent" android:paddingRight="6dp" />
+        </LinearLayout>
+
+        <ImageView android:id="@+id/bar" android:layout_width="50dp" android:layout_height="50dp" android:background="@drawable/widget_dot_blue" android:padding="12dp" android:src="@drawable/widget_ic_mic_white" />
+</LinearLayout>

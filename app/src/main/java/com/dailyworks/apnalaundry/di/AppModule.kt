@@ -67,6 +67,7 @@ val appModule = module {
         val sync: SyncManager = get()
         AskChat(get(), beforeAsking = { if (sync.hasPendingChanges()) sync.pushNow() }, afterSaving = { sync.syncNow() })
     }
+    single { com.dailyworks.apnalaundry.widget.WidgetUpdater(androidContext(), get(), get(), get(), get()) }
     single { com.dailyworks.apnalaundry.data.AppConfigRepository(get(), get()) }
     // Get customers (1.0.22): leads, the wallet, Google connection; this phone's push token.
     single { com.dailyworks.apnalaundry.data.leads.LeadsApi(get(), get()) }

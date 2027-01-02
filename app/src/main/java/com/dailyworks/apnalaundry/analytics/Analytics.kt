@@ -886,6 +886,16 @@ object Analytics {
     /** An order card changed by tapping on it (1.0.38). what: count | price | kilos | service | remove | add | customer | address | date | express | discount | home | note. */
     fun assistantCardEdited(what: String) = track("Assistant Card Edited", mapOf("what" to what))
 
+    // ---- the home screen widget (1.0.38) ----
+    /** The widget offered: where = orders (the card) | settings | link; what = shown | asked (the phone's own question) | steps (by hand) | not_now | added. */
+    fun widgetOffer(where: String, what: String) = track("Widget Offer", mapOf("where" to where, "what" to what))
+
+    /** The first one is on the home screen / the last one was taken off. */
+    fun widgetPlaced(on: Boolean) = track(if (on) "Widget Placed" else "Widget Removed")
+
+    /** A tap on the widget: to = home | pickups | deliveries | order | new-order | assistant. */
+    fun widgetTapped(to: String) = track("Widget Tapped", mapOf("to" to to))
+
     // ---- billing / paywall funnel (₹2 trial hard gate) ----
     // The client fires the UI funnel; the backend fires the money-confirmed
     // events (Subscription Activated / Charged / Payment Failed / Halted /

@@ -49,6 +49,7 @@ class Prefs(private val context: Context) {
     private val ASSISTANT_ON = booleanPreferencesKey("assistant_on")
     private val VOICE_ORDERS = booleanPreferencesKey("voice_orders")
     private val ASK_SERVER = booleanPreferencesKey("ask_server")
+    private val WIDGET_CARD_DONE = booleanPreferencesKey("widget_card_done") // Orders' card "on your home screen": answered
     // Ask reads its answers out loud (phone's text-to-speech); unset = on.
     private val ASSISTANT_SPEAK = booleanPreferencesKey("assistant_speak")
     // The demo video link from the server (AppConfigRepository); unset = the built-in one. Kept on logout.
@@ -112,6 +113,8 @@ class Prefs(private val context: Context) {
     val voiceOrders: Flow<Boolean> = context.dataStore.data.map { it[VOICE_ORDERS] ?: false }
     /** Ask runs on the WhatsApp assistant's engine for this shop (the server says so, AssistantApi.refreshEnabled). */
     val askServer: Flow<Boolean> = context.dataStore.data.map { it[ASK_SERVER] ?: false }
+    val widgetCardDone: Flow<Boolean> = context.dataStore.data.map { it[WIDGET_CARD_DONE] ?: false }
+    suspend fun setWidgetCardDone(v: Boolean) { context.dataStore.edit { it[WIDGET_CARD_DONE] = v } }
     val assistantSpeak: Flow<Boolean> = context.dataStore.data.map { it[ASSISTANT_SPEAK] ?: true }
     val demoVideoUrl: Flow<String?> = context.dataStore.data.map { it[DEMO_VIDEO_URL] }
     val userPhone: Flow<String?> = context.dataStore.data.map { it[USER_PHONE] }

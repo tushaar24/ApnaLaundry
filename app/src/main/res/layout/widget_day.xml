@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home screen widget: shop, the day's three numbers, what to do next, and the Ask bar (widget/TodayWidget
+     fills it and hides what the size has no room for). Only views a launcher may draw. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="14dp"
+    tools:targetApi="o">
+
+    <LinearLayout
+        android:id="@+id/head"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView android:layout_width="34dp" android:layout_height="34dp" android:importantForAccessibility="no" android:src="@mipmap/ic_launcher" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_marginRight="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView android:id="@+id/shop" style="@style/Widget.Day.Bold" android:layout_width="match_parent" />
+
+            <TextView android:id="@+id/when" style="@style/Widget.Day.Label" android:autoSizeMaxTextSize="12sp" android:textColor="@color/widget_muted" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/add"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:background="@drawable/widget_chip"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dp"
+            android:paddingRight="14dp">
+
+            <ImageView android:layout_width="20dp" android:layout_height="20dp" android:importantForAccessibility="no" android:src="@drawable/widget_ic_add_dark" />
+
+            <TextView android:id="@+id/add_t" style="@style/Widget.Day.Bold" android:layout_marginLeft="4dp" android:textColor="@color/widget_blue_text" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/numbers"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/orders"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="52dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/orders_n" style="@style/Widget.Day.Number" />
+
+                <ImageView android:id="@+id/orders_i" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginLeft="6dp" android:importantForAccessibility="no" android:src="@drawable/widget_ic_orders" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/orders_t" style="@style/Widget.Day.Label" />
+        </LinearLayout>
+
+        <ImageView android:layout_width="1dp" android:layout_height="44dp" android:background="@color/widget_line" android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:id="@+id/pickups"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="52dp"
+            android:orientation="vertical"
+            android:paddingLeft="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/pickups_n" style="@style/Widget.Day.Number" />
+
+                <ImageView android:id="@+id/pickups_i" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginLeft="6dp" android:importantForAccessibility="no" android:src="@drawable/widget_ic_up" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/pickups_t" style="@style/Widget.Day.Label" />
+        </LinearLayout>
+
+        <ImageView android:layout_width="1dp" android:layout_height="44dp" android:background="@color/widget_line" android:importantForAccessibility="no" />
+
+        <LinearLayout
+            android:id="@+id/give"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="52dp"
+            android:orientation="vertical"
+            android:paddingLeft="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/give_n" style="@style/Widget.Day.Number" />
+
+                <TextView android:id="@+id/late" style="@style/Widget.Day.Pill" android:layout_marginLeft="6dp" android:background="@drawable/widget_pill_late" android:textColor="@color/widget_orange_text" android:visibility="gone" />
+
+                <ImageView android:id="@+id/give_i" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginLeft="6dp" android:importantForAccessibility="no" android:src="@drawable/widget_ic_down" />
+            </LinearLayout>
+
+            <TextView android:id="@+id/give_t" style="@style/Widget.Day.Label" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/done"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView android:id="@+id/done_t" style="@style/Widget.Day.Bold" android:layout_width="match_parent" android:textSize="18sp" />
+
+        <TextView android:id="@+id/done_s" style="@style/Widget.Day.Small" android:layout_width="match_parent" android:layout_marginTop="2dp" android:maxLines="2" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/jobs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:id="@+id/bar"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingLeft="18dp"
+        android:paddingRight="5dp">
+
+        <TextView android:id="@+id/bar_t" style="@style/Widget.Day.Bold" android:layout_width="0dp" android:layout_height="26dp" android:layout_marginRight="8dp" android:layout_weight="1" android:autoSizeMaxTextSize="16sp" android:autoSizeMinTextSize="10dp" android:autoSizeStepGranularity="0.5dp" android:autoSizeTextType="uniform" android:gravity="center_vertical" android:textColor="@color/white" />
+
+        <ImageView android:id="@+id/bar_i" android:layout_width="42dp" android:layout_height="42dp" android:background="@drawable/widget_dot_white" android:importantForAccessibility="no" android:padding="9dp" android:src="@drawable/widget_ic_mic_blue" />
+    </LinearLayout>
+</LinearLayout>

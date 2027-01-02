@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <dimen name="widget_radius">24dp</dimen>
+
+    <!-- The widget's texts: Figtree / Bricolage are variable fonts, so the weight is an axis (Android 8+;
+         older phones draw their own font). The words come from tr() in widget/TodayWidget. -->
+    <style name="Widget.Day" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/figtree</item>
+        <item name="android:fontVariationSettings" tools:targetApi="o">\'wght\' 500</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Widget.Day.Number">
+        <item name="android:fontFamily">@font/bricolage_grotesque</item>
+        <item name="android:fontVariationSettings" tools:targetApi="o">\'wght\' 700</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:textColor">@color/widget_ink</item>
+    </style>
+    <!-- One line whatever the language or the phone's font size: the letters get smaller, no words are cut (Android 8+). -->
+    <style name="Widget.Day.Label">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">18dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:autoSizeTextType" tools:targetApi="o">uniform</item>
+        <item name="android:autoSizeMinTextSize" tools:targetApi="o">8dp</item>
+        <item name="android:autoSizeMaxTextSize" tools:targetApi="o">13sp</item>
+        <item name="android:autoSizeStepGranularity" tools:targetApi="o">0.5dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/widget_ink_2</item>
+    </style>
+    <style name="Widget.Day.Bold">
+        <item name="android:fontVariationSettings" tools:targetApi="o">\'wght\' 700</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/widget_ink</item>
+    </style>
+    <style name="Widget.Day.Small">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/widget_muted</item>
+    </style>
+    <style name="Widget.Day.Pill" parent="Widget.Day.Bold">
+        <item name="android:textSize">12sp</item>
+        <item name="android:paddingLeft">8dp</item>
+        <item name="android:paddingRight">8dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
+</resources>

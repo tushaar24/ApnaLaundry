@@ -59,6 +59,7 @@ import com.dailyworks.apnalaundry.analytics.Analytics
 import com.dailyworks.apnalaundry.core.AppDate
 import com.dailyworks.apnalaundry.core.Money
 import com.dailyworks.apnalaundry.core.tr
+import com.dailyworks.apnalaundry.domain.DayWork
 import com.dailyworks.apnalaundry.domain.LaundryState
 import com.dailyworks.apnalaundry.domain.LaundryMath
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -146,6 +147,13 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
     var filter by rememberSaveable { mutableStateOf("all") }
     // Search (all dates). The bottom nav clears it, so coming back starts empty.
     var query by rememberSaveable { mutableStateOf("") }
+    // A number on the home screen widget was tapped: today's list behind it.
+    val homeTab by com.dailyworks.apnalaundry.push.DeepLinks.homeTab.collectAsStateWithLifecycle()
+    LaunchedEffect(homeTab) {
+        val t = homeTab ?: return@LaunchedEffect
+        tabPickup = t == "pickups"; selDate = AppDate.TODAY; filter = "all"; query = ""
+        com.dailyworks.apnalaundry.push.DeepLinks.homeTab.value = null
+    }
     val searching = query.isNotBlank()
     // Tapping search on a short phone: the dashboard, dates and filters fold away
     // while the keyboard is up, so the field (and the results) stay in sight.
@@ -269,6 +277,10 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
         com.dailyworks.apnalaundry.ui.screens.leads.LeadsHomeCard(navigator)
 
         val noOrders = state.orders.isEmpty()
+        // The home screen widget (1.0.38), offered once; not over the guide or a search.
+        if (!compact && tour == TourStage.DONE) {
+            com.dailyworks.apnalaundry.ui.screens.widget.WidgetHomeCard(state.orders.size, navigator)
+        }
 
         if (!noOrders) {
             // While searching only the tabs stay, so switching tab re-runs the search there.
@@ -367,7 +379,7 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
 
                 // Pending group (today only)
                 if (selDate == AppDate.TODAY) {
-                    val pending = pendingOf(state, tabPickup).filter { pass(state, it, tabPickup, filter) }.sortedWith(byTodo())
+                    val pending = DayWork.pending(state.orders, tabPickup).filter { pass(state, it, tabPickup, filter) }.sortedWith(byTodo())
                     if (pending.isNotEmpty()) {
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
@@ -379,7 +391,7 @@ fun HomeScreen(shopVm: ShopViewModel, navigator: AppNavigator) {
                     }
                 }
 
-                val list = dayOrders(state, selDate, tabPickup).filter { pass(state, it, tabPickup, filter) }.sortedWith(byTodo())
+                val list = state.orders.filter { DayWork.onDate(it, selDate, tabPickup) }.filter { pass(state, it, tabPickup, filter) }.sortedWith(byTodo())
                 item { SectionLabel(AppDate.long(selDate), modifier = Modifier.padding(top = 6.dp)) }
                 if (list.isEmpty()) {
                     item {
@@ -599,7 +611,7 @@ private fun TabRow(state: LaundryState, pickup: Boolean, selDate: String, onSele
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 0.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(true, false).forEach { pk ->
             val on = pickup == pk
-            val n = tabTodo(state, pk, selDate)
+            val n = DayWork.todo(state.orders, pk, selDate)
             Row(
                 Modifier.weight(1f).height(48.dp).rounded(14.dp).background(if (on) Tokens.Ink else Tokens.Card).border(1.5.dp, if (on) Tokens.Ink else Tokens.CardBorder, RoundedCornerShape(14.dp)).tap { onSelect(pk) }
                     .padding(horizontal = 8.dp),
@@ -657,7 +669,7 @@ private fun DateStrip(state: LaundryState, pickup: Boolean, selDate: String, onP
             items(days, key = { it }) { i ->
                 val iso = AppDate.add(today, i)
                 val on = selDate == iso
-                val n = state.orders.count { onDate(it, iso, pickup) && it.status != OrderStatus.CANCELLED }
+                val n = state.orders.count { DayWork.onDate(it, iso, pickup) && it.status != OrderStatus.CANCELLED }
                 Column(
                     Modifier.width(50.dp).height(58.dp).rounded(12.dp).background(if (on) Tokens.Ink else Color.Transparent).border(1.5.dp, if (on) Tokens.Ink else Color.Transparent, RoundedCornerShape(12.dp)).tap { onPick(iso) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -685,7 +697,7 @@ private fun FilterTabs(state: LaundryState, pickup: Boolean, selDate: String, fi
     // Home pickup sits second, in sight on a small phone; only for shops that collect from homes.
     val defs = if (pickup) listOfNotNull("all" to tr("All"), if (homeCount > 0 || filter == FILTER_HOME) FILTER_HOME to tr("Home pickup") else null, "created" to tr("To pick up"), "received" to tr("Received"), "cancelled" to tr("Cancelled"))
     else listOf("all" to tr("All"), "notready" to tr("Not ready"), "ready" to tr("Ready"), "delivered" to tr("Delivered"))
-    val day = dayOrders(state, selDate, pickup)
+    val day = state.orders.filter { DayWork.onDate(it, selDate, pickup) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         defs.forEach { (key, label) ->
             val on = filter == key
@@ -701,15 +713,7 @@ private fun FilterTabs(state: LaundryState, pickup: Boolean, selDate: String, fi
     }
 }
 
-// ---------- pure home logic (ported from prototype vHome) ----------
-// Ready and delivered orders are past pickup: they live under Deliveries only.
-private fun onDate(o: Order, iso: String, pickup: Boolean): Boolean =
-    if (pickup) o.pickupDate == iso && o.status != OrderStatus.READY && o.status != OrderStatus.DELIVERED
-    else (o.deliveryDate == iso && o.status != OrderStatus.CANCELLED)
-
-private fun isTodo(o: Order, pickup: Boolean): Boolean =
-    if (pickup) o.status == OrderStatus.CREATED else o.status in listOf(OrderStatus.CREATED, OrderStatus.RECEIVED, OrderStatus.READY)
-
+// ---------- pure home logic (ported from prototype vHome); which orders a day has: domain/DayWork ----------
 private fun groupOf(o: Order, pickup: Boolean): String =
     if (pickup) when (o.status) { OrderStatus.CREATED -> "created"; OrderStatus.CANCELLED -> "cancelled"; else -> "received" }
     else if (o.status == OrderStatus.CREATED || o.status == OrderStatus.RECEIVED) "notready" else o.status.name.lowercase()
@@ -720,21 +724,8 @@ private fun rank(s: OrderStatus) = when (s) {
 
 private fun byTodo(): Comparator<Order> = compareBy<Order> { rank(it.status) }.thenByDescending { it.express }.thenBy { it.id }
 
-private fun pendingOf(state: LaundryState, pickup: Boolean): List<Order> = state.orders.filter { o ->
-    if (pickup) o.status == OrderStatus.CREATED && o.pickupDate < AppDate.TODAY
-    else o.status in listOf(OrderStatus.CREATED, OrderStatus.RECEIVED, OrderStatus.READY) && ((o.deliveryDate.isNotBlank() && o.deliveryDate < AppDate.TODAY) || o.deliveryDate.isBlank())
-}
-
-private fun dayOrders(state: LaundryState, iso: String, pickup: Boolean): List<Order> =
-    state.orders.filter { onDate(it, iso, pickup) }
-
 private fun pass(state: LaundryState, o: Order, pickup: Boolean, filter: String): Boolean =
     if (filter == "all") o.status != OrderStatus.CANCELLED else groupOf(o, pickup) == filter
-
-private fun tabTodo(state: LaundryState, pickup: Boolean, selDate: String): Int {
-    val base = state.orders.count { onDate(it, selDate, pickup) && isTodo(it, pickup) }
-    return base + if (selDate == AppDate.TODAY) pendingOf(state, pickup).size else 0
-}
 
 /** Deliveries: ready first, then not ready, not picked up, delivered. */
 private fun delRank(s: OrderStatus) = when (s) {
@@ -772,7 +763,7 @@ private fun dial(context: android.content.Context, o: Order, state: LaundryState
 private fun cardIndex(state: LaundryState, id: Int, selDate: String, pickup: Boolean, filter: String): Int? {
     var i = 1 // the sticky search bar
     if (selDate == AppDate.TODAY) {
-        val pending = pendingOf(state, pickup).filter { pass(state, it, pickup, filter) }.sortedWith(byTodo())
+        val pending = DayWork.pending(state.orders, pickup).filter { pass(state, it, pickup, filter) }.sortedWith(byTodo())
         if (pending.isNotEmpty()) {
             val p = pending.indexOfFirst { it.id == id }
             if (p >= 0) return i + 1 + p
@@ -780,6 +771,6 @@ private fun cardIndex(state: LaundryState, id: Int, selDate: String, pickup: Boo
         }
     }
     i += 1 // the day's label
-    val d = dayOrders(state, selDate, pickup).filter { pass(state, it, pickup, filter) }.sortedWith(byTodo()).indexOfFirst { it.id == id }
+    val d = state.orders.filter { DayWork.onDate(it, selDate, pickup) }.filter { pass(state, it, pickup, filter) }.sortedWith(byTodo()).indexOfFirst { it.id == id }
     return if (d >= 0) i + d else null
 }

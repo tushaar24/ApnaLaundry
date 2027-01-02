@@ -30,6 +30,8 @@ object Routes {
     /** Get customers (1.0.22): the leads screen, and one lead opened (the push lands here). */
     const val LEADS = "leads?from={from}"
     const val LEAD = "lead/{id}?from={from}"
+    /** The home screen widget: what it is, "Add it", and the steps by hand. */
+    const val WIDGET = "widget?from={from}"
 }
 
 /** Thin typed wrapper over the NavController used by every screen. */
@@ -65,6 +67,7 @@ class AppNavigator(val nav: NavHostController) {
     fun openStaffMember(id: String) = push("staff-member/${android.net.Uri.encode(id)}")
     fun openStaffForm(id: String) = push("staff-form?id=${android.net.Uri.encode(id)}")
     /** Get customers (1.0.22); [from] = settings | home_card | push. */
+    fun openWidget(from: String) = push("widget?from=$from")
     fun openLeads(from: String) = push("leads?from=$from")
     fun openLead(id: String, from: String) = push("lead/${android.net.Uri.encode(id)}?from=$from")
 
