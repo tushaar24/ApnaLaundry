@@ -107,7 +107,7 @@ private val WaBubble = Color(0xFFE7F8EE)
  * ready. Nothing is saved or sent without that tap.
  */
 @Composable
-fun AssistantScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String) {
+fun AssistantScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String, start: String = "") {
     val vm: AssistantViewModel = koinViewModel()
     val state by shopVm.state.collectAsStateWithLifecycle()
     val bubbles by vm.bubbles.collectAsStateWithLifecycle()
@@ -156,6 +156,8 @@ fun AssistantScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) vm.startVoice()
         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
+    var began by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!began) { began = true; if (start == "mic") startMic() } }
     val send = { via: String ->
         if (input.isNotBlank() && !busy) { speaker.stopAll(); vm.ask(input, via); input = "" }
     }
@@ -216,7 +218,7 @@ fun AssistantScreen(shopVm: ShopViewModel, navigator: AppNavigator, from: String
 
 /** Ask before the shop's first order: just that — no suggestions, nothing else. */
 @Composable
-private fun FirstOrderStart() {
+internal fun FirstOrderStart() {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
@@ -306,7 +308,7 @@ private fun BubbleView(
 }
 
 @Composable
-private fun Thinking() {
+internal fun Thinking() {
     var dots by remember { mutableIntStateOf(1) }
     LaunchedEffect(Unit) { while (true) { delay(400); dots = dots % 3 + 1 } }
     Box(

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.runtime.getValue
@@ -112,17 +113,21 @@ fun BottomNav(
     /** The blue button's words / icon: "+ New order" (Orders), "Add customer" (Customers). */
     primaryLabel: String? = null,
     primaryIcon: androidx.compose.ui.graphics.vector.ImageVector = androidx.compose.material.icons.Icons.Filled.Add,
+    /** Ask's wide bar on Orders (1.0.38): a tap on it ("") or on its "mic" / "camera". */
+    onAsk: ((start: String) -> Unit)? = null,
     onSelect: (NavTab) -> Unit,
 ) {
     // Ask only where the server has the assistant on (else New order alone, full width).
-    val askPref by org.koin.compose.koinInject<com.dailyworks.apnalaundry.data.Prefs>().assistantOn
-        .collectAsStateWithLifecycle(initialValue = false)
+    val prefs = org.koin.compose.koinInject<com.dailyworks.apnalaundry.data.Prefs>()
+    val askPref by prefs.assistantOn.collectAsStateWithLifecycle(initialValue = false)
+    val askServer by prefs.askServer.collectAsStateWithLifecycle(initialValue = false)
     // Staff (1.0.20): no Ask in a shop worked as staff; the blue button needs "Take orders".
     val acc = com.dailyworks.apnalaundry.ui.screens.staff.LocalStaffAccess.current
     val askOn = askPref && acc.isOwner
     val newOrder = onNewOrder?.takeIf { acc.can(com.dailyworks.apnalaundry.domain.StaffPermission.TAKE_ORDERS) }
     // Every button's tap → "Bottom Bar Tapped" (which button, on which tab, in which bar).
-    val style = when { newOrder != null -> "pills"; askOn -> "notched"; else -> "flat" }
+    val wide = askOn && askServer && onAsk != null
+    val style = when { newOrder != null -> if (wide) "wide" else "pills"; askOn -> "notched"; else -> "flat" }
     val on = current.name.lowercase()
     val select: (NavTab) -> Unit = { tab ->
         com.dailyworks.apnalaundry.analytics.Analytics.bottomBarTapped(tab.name.lowercase(), on, style)
@@ -140,13 +145,18 @@ fun BottomNav(
     }
     val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     Column(Modifier.fillMaxWidth().shadow(14.dp, shape).background(Tokens.Card, shape)) {
+        // Ask as one wide bar over "+ New order" (1.0.38, Tushar 2 Jan 2027): speak, write or send a photo from here.
+        if (wide) AskBar(itemModifier(NavTab.ASK)) { start ->
+            com.dailyworks.apnalaundry.analytics.Analytics.bottomBarTapped(if (start.isEmpty()) "ask" else "ask_$start", on, style)
+            onAsk?.invoke(start)
+        }
         // The two big actions (owner's mock, 2026-10-25): black "Ask", blue "+ New order".
         run {
             Row(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 2.dp),
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (wide) 10.dp else 14.dp, bottom = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (askOn) {
+                if (askOn && !wide) {
                     Row(
                         Modifier.weight(1f).height(56.dp).then(itemModifier(NavTab.ASK)).rounded(999.dp).background(Tokens.Ink)
                             .tap { select(NavTab.ASK) }.padding(horizontal = 8.dp),
@@ -191,6 +201,22 @@ fun BottomNav(
                 }
             }
         }
+    }
+}
+
+/** "Ask, or say an order", with the camera and a white microphone in it. */
+@Composable
+private fun AskBar(modifier: Modifier, onAsk: (String) -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp).then(modifier).height(56.dp).rounded(999.dp).background(Tokens.Ink)
+        .tap { onAsk("") }.padding(start = 20.dp, end = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(tr("Ask, or say an order"), style = fig(17, FontWeight.SemiBold, Tokens.OnDarkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Box(Modifier.size(48.dp).tap { onAsk("camera") }, contentAlignment = Alignment.Center) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.PhotoCamera, tr("Take photo"), tint = Tokens.OnDarkMuted, modifier = Modifier.size(24.dp))
+    }
+    Box(Modifier.size(44.dp).rounded(999.dp).background(Tokens.OnDark).tap { onAsk("mic") }, contentAlignment = Alignment.Center) {
+        Icon(NavTab.ASK.icon, tr("Speak"), tint = Tokens.Ink, modifier = Modifier.size(25.dp))
     }
 }
 

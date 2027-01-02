@@ -19,7 +19,7 @@ object Routes {
     const val SUBSCRIPTION = "subscription"
     const val BILL_DESIGN = "bill-design"
     const val ADD_SHOP = "add-shop/{from}"
-    const val ASSISTANT = "assistant?from={from}"
+    const val ASSISTANT = "assistant?from={from}&start={start}"
     /** The simple "Add new service" form (services-from-scratch variant), opened from New order. */
     const val ADD_SERVICE = "add-service?from={from}"
     const val EXPENSES = "expenses?from={from}"
@@ -30,6 +30,8 @@ object Routes {
     /** Get customers (1.0.22): the leads screen, and one lead opened (the push lands here). */
     const val LEADS = "leads?from={from}"
     const val LEAD = "lead/{id}?from={from}"
+    /** The home screen widget: what it is, "Add it", and the steps by hand. */
+    const val WIDGET = "widget?from={from}"
 }
 
 /** Thin typed wrapper over the NavController used by every screen. */
@@ -49,8 +51,12 @@ class AppNavigator(val nav: NavHostController) {
     fun openOrder(orderId: Int, from: String = "home") = push("order/$orderId?from=$from")
     fun openCustomer(custId: String, from: String = "customers") = push("customer/$custId?from=$from")
     fun openCombinedBill(custId: String) = push("combined-bill/$custId")
-    /** "Ask" — the assistant (only when the server has it on for this shop). */
-    fun openAssistant(from: String = "home") = push("assistant?from=$from")
+    /** "Ask" — the assistant (only when the server has it on for this shop). [start] = mic | camera: that at once. */
+    fun openAssistant(from: String = "home", start: String = "") {
+        // Asked for again from the widget while it is open: that one, not a second one on top of it.
+        if (nav.currentDestination?.route == Routes.ASSISTANT) nav.popBackStack()
+        push("assistant?from=$from&start=$start")
+    }
     fun openAddService(from: String) = push("add-service?from=$from")
     /** Expenses (1.0.19); [from] = settings | earnings | earnings_card | push. */
     fun openExpenses(from: String) = push("expenses?from=$from")
@@ -61,6 +67,7 @@ class AppNavigator(val nav: NavHostController) {
     fun openStaffMember(id: String) = push("staff-member/${android.net.Uri.encode(id)}")
     fun openStaffForm(id: String) = push("staff-form?id=${android.net.Uri.encode(id)}")
     /** Get customers (1.0.22); [from] = settings | home_card | push. */
+    fun openWidget(from: String) = push("widget?from=$from")
     fun openLeads(from: String) = push("leads?from=$from")
     fun openLead(id: String, from: String) = push("lead/${android.net.Uri.encode(id)}?from=$from")
 

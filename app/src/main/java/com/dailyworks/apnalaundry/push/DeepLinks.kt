@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
  * deep link (or a `link` data field on other pushes) so a tap lands on the screen
  * the nudge is about. Every screen of the app (1.0.18; the first five since 1.0.8):
  *
- *   mylaundry://home                      Orders (Home)
+ *   mylaundry://home[?tab=pickups|deliveries]   Orders (Home), today on that tab (the widget, 1.0.38)
+ *   mylaundry://widget                    Add the home screen widget (1.0.38; Home where it isn't on)
  *   mylaundry://new-order[?cust=<id>]     New order (for that customer)
  *   mylaundry://customers[?filter=baaki]  Customers (filter: all | baaki | …, the tab's own filters)
  *   mylaundry://customer/<id>             one customer's khata
@@ -27,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
  *   mylaundry://settings                  Settings
  *   mylaundry://bill-design               Bill design
  *   mylaundry://add-shop                  Add a shop
- *   mylaundry://assistant                 Ask (Home where it isn't on)
+ *   mylaundry://assistant[?start=mic|camera]   Ask, listening at once or with the camera (1.0.38; Home where it isn't on)
  *   mylaundry://expenses                  Expenses (1.0.19; older apps open Home)
  *   mylaundry://leads                     Get customers (1.0.22; older apps open Home)
  *   mylaundry://lead/<id>                 one lead — the push for a new customer points here
@@ -74,7 +75,7 @@ object DeepLinks {
     val SCREENS = setOf(
         "home", "new-order", "customers", "customer", "combined-bill", "order", "bill", "earnings",
         "subscription", "rates", "add-service", "settings", "bill-design", "bill-details", "add-shop", "assistant", "demo", "expenses",
-        "leads", "lead",
+        "leads", "lead", "widget",
     )
     private val WITH_ID = setOf("customer", "combined-bill", "order", "bill", "lead")
 
@@ -105,7 +106,7 @@ object DeepLinks {
         val id = if (screen in WITH_ID) afterLang.getOrNull(1).orEmpty() else ""
         if (screen in WITH_ID && id.isEmpty()) return Target("home")
         val params = buildMap {
-            for (k in listOf("plan", "filter", "cust", "from", "period")) uri.getQueryParameter(k)?.trim()?.takeIf { it.isNotEmpty() }?.let { put(k, it.lowercase()) }
+            for (k in listOf("plan", "filter", "cust", "from", "period", "start", "tab")) uri.getQueryParameter(k)?.trim()?.takeIf { it.isNotEmpty() }?.let { put(k, it.lowercase()) }
         }
         return Target(screen, id, params)
     }
@@ -120,6 +121,9 @@ object DeepLinks {
         }
         AppLanguage.of(code?.lowercase())
     }.getOrNull()
+
+    /** Orders opens today on this tab ("pickups" | "deliveries"), also when it is on screen already: HomeScreen takes it. */
+    val homeTab = MutableStateFlow<String?>(null)
 
     /** Take the pending target (null when there's none). */
     fun consume(): Target? = _pending.value.also { _pending.value = null }

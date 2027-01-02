@@ -20,7 +20,12 @@ import com.dailyworks.apnalaundry.ui.ShopViewModel
 import com.dailyworks.apnalaundry.ui.screens.login.AuthViewModel
 import com.dailyworks.apnalaundry.ui.screens.paywall.PaywallViewModel
 import com.dailyworks.apnalaundry.ui.tour.TourVoice
+import com.dailyworks.apnalaundry.data.assistant.AskApi
+import com.dailyworks.apnalaundry.data.assistant.AskChat
+import com.dailyworks.apnalaundry.data.assistant.AskFiles
+import com.dailyworks.apnalaundry.data.assistant.AskServer
 import com.dailyworks.apnalaundry.data.assistant.AssistantApi
+import com.dailyworks.apnalaundry.ui.screens.assistant.AskViewModel
 import com.dailyworks.apnalaundry.ui.screens.assistant.AssistantViewModel
 import com.dailyworks.apnalaundry.ui.screens.assistant.VoiceRecorder
 import io.ktor.client.HttpClient
@@ -55,18 +60,27 @@ val appModule = module {
     single { com.dailyworks.apnalaundry.data.staff.StaffRepository(get(), get(), get(), get()) }
     single { com.dailyworks.apnalaundry.data.attribution.InstallAttributionRepository(androidContext(), get(), get(), get()) }
     single { AssistantApi(get(), get(), get()) }
+    // Ask on the WhatsApp assistant's engine (1.0.38).
+    single<AskServer> { AskApi(get(), get(), get()) }
+    single { AskFiles(androidContext(), get()) }
+    single {
+        val sync: SyncManager = get()
+        AskChat(get(), beforeAsking = { if (sync.hasPendingChanges()) sync.pushNow() }, afterSaving = { sync.syncNow() })
+    }
+    single { com.dailyworks.apnalaundry.widget.WidgetUpdater(androidContext(), get(), get(), get(), get()) }
     single { com.dailyworks.apnalaundry.data.AppConfigRepository(get(), get()) }
     // Get customers (1.0.22): leads, the wallet, Google connection; this phone's push token.
     single { com.dailyworks.apnalaundry.data.leads.LeadsApi(get(), get()) }
     single { com.dailyworks.apnalaundry.data.leads.LeadsRepository(get(), get()) }
     single { com.dailyworks.apnalaundry.data.leads.DeviceRegistrar(androidContext(), get(), get()) }
     factory { VoiceRecorder(androidContext()) }
-    single { AuthRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { AuthRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 
     viewModel { ShopViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { AuthViewModel(get()) }
     viewModel { PaywallViewModel(get(), get(), get()) }
     viewModel { com.dailyworks.apnalaundry.ui.screens.leads.LeadsViewModel(get(), get()) }
+    viewModel { AskViewModel(get(), get(), get()) }
     viewModel { AssistantViewModel(get(), get(), get(), get(), get(), contactsNamed = { name ->
         com.dailyworks.apnalaundry.ui.screens.assistant.VoiceOrders.contactsNamed(name, com.dailyworks.apnalaundry.data.PhoneContacts.loadIfAllowed(androidContext()))
     }) }

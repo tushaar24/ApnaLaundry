@@ -13,4 +13,7 @@
          blank to disable Meta app events. -->
     <string name="facebook_app_id" translatable="false">2859927381503991</string>
     <string name="facebook_client_token" translatable="false">522fd647bd45ee1a10b7c912857da8ed</string>
+    <!-- The home screen widget, in the phone's own list of widgets (everything inside it is tr()). -->
+    <string name="widget_name">Today\'s work</string>
+    <string name="widget_description">Orders, pickups and deliveries of today, and a mic to speak to your shop.</string>
 </resources>

@@ -55,6 +55,7 @@ private const val MAX_FONT_SCALE = 1.15f
 class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     private val checkoutBridge: CheckoutBridge by inject()
     private val syncScheduler: SyncScheduler by inject()
+    private val widget: com.dailyworks.apnalaundry.widget.WidgetUpdater by inject()
 
     // Android's own pickers and words in the app's language (com.dailyworks.apnalaundry.core.I18n).
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -66,10 +67,12 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         Push.reportEnabled(this) // they may have switched notifications on/off in Settings
         super.onStart()
         syncScheduler.onForeground()
+        widget.onForeground()
     }
 
     override fun onStop() {
         syncScheduler.onBackground()
+        widget.onBackground()
         super.onStop()
     }
 

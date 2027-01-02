@@ -5,4 +5,16 @@
     <color name="white">#FFFFFFFF</color>
     <!-- Push notification icon tint (Tokens.Blue). -->
     <color name="notification_accent">#FF1D4ED8</color>
+    <!-- The home screen widget (widget/): Tokens' colours, drawn by the launcher. -->
+    <color name="widget_ink">#FF16191D</color>
+    <color name="widget_ink_2">#FF3F444A</color>
+    <color name="widget_muted">#FF5B6168</color>
+    <color name="widget_line">#FFEEEBE4</color>
+    <color name="widget_blue">#FF1D4ED8</color>
+    <color name="widget_blue_light">#FFE6ECFB</color>
+    <color name="widget_blue_text">#FF1E3A8A</color>
+    <color name="widget_orange_light">#FFFBEEDC</color>
+    <color name="widget_orange_text">#FF8A3A06</color>
+    <color name="widget_green_light">#FFE3F4E8</color>
+    <color name="widget_green_text">#FF15803D</color>
 </resources>

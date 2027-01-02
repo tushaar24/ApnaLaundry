@@ -343,7 +343,7 @@ Sarvam AI through `/api/laundry/assistant`. It is shown only where the server's 
 
 | Event | Properties | Fired when |
 | ----- | ---------- | ---------- |
-| `Assistant Opened` | `from` (`nav` = the bottom bar — `Bottom Bar Tapped` says which tab \| `push`), `first_order` (the shop has no order yet: Ask shows only "create your first order") | the Ask screen opens (bottom bar, or `mylaundry://assistant`) |
+| `Assistant Opened` | `from` (`nav` = the bottom bar — `Bottom Bar Tapped` says which tab \| `push` \| `widget`), `engine` (`app` = Ask inside the app \| `server` = on the WhatsApp assistant's engine, 1.0.38), `first_order` (the shop has no order yet: Ask shows only "create your first order") | the Ask screen opens (bottom bar, or `mylaundry://assistant`) |
 | `Assistant Speak Toggled` | `on` | the 🔊 at the top: answers read aloud on / off |
 | `Assistant Answer Replayed` | — | the 🔊 next to an answer |
 | `Assistant New Chat` | `messages` | "New chat" cleared the conversation |
@@ -371,6 +371,10 @@ The app comes in English + 10 Indian languages (`docs/i18n.md`). The choice is s
 | Event | Properties | Fired when |
 | ----- | ---------- | ---------- |
 | `Bottom Bar Tapped` | `button` (`orders`\|`customers`\|`earnings`\|`settings`\|`ask`\|`new_order`\|`add_customer`), `on` (the tab it was tapped on), `style` (`pills` = Ask + New order / Add customer over the tabs \| `notched` = Ask in the middle \| `flat` = no Ask) | any bottom-bar button |
+| `Assistant Card Edited` | `what` (qty \| price \| kilos \| customer \| …) | something changed by tapping on Ask's order card (1.0.38) |
+| `Widget Offer` | `where` (`orders` = the card \| `settings` \| `link`), `what` (`shown` \| `asked` = the phone's own "Add to home screen?" \| `steps` = by hand \| `not_now` \| `added`) | the home screen widget offered and added (1.0.38) |
+| `Widget Placed` / `Widget Removed` | — | the first widget is on the home screen / the last one was taken off |
+| `Widget Tapped` | `to` (`home` \| `pickups` \| `deliveries` \| `order` \| `new-order` \| `assistant`) | a tap on the widget |
 | `Demo Video Opened` | `from` (`home`) | Home's "Demo" chip (YouTube, in the app; link from `/api/laundry/app-config`) |
 | `Demo Video Closed` | `from`, `seconds` (open ≈ watched) | its dialog closed |
 | `First Order Help Shown` | — | back on New order before the shop's first order: "Confused? Watch the video" |

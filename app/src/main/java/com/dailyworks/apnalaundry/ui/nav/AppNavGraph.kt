@@ -84,16 +84,20 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             "earnings" -> acc.can(StaffPermission.SEE_EARNINGS)
             "rates", "add-service" -> acc.can(StaffPermission.EDIT_RATES)
             "expenses" -> acc.can(StaffPermission.EXPENSES)
-            "subscription", "bill-design", "bill-details", "add-shop", "assistant", "demo", "leads", "lead" -> acc.isOwner
+            "subscription", "bill-design", "bill-details", "add-shop", "assistant", "demo", "leads", "lead", "widget" -> acc.isOwner
             else -> true
         }
         if (!allowed) { navigator.openHome(); return@LaunchedEffect }
+        val from = if (t.params["from"] == "widget") "widget" else "push"
+        if (from == "widget") Analytics.widgetTapped(t.params["tab"] ?: t.screen)
         when (t.screen) {
-            "new-order" -> navigator.openNewOrder(custId = t.params["cust"], from = "push")
+            "home" -> { DeepLinks.homeTab.value = t.params["tab"]?.takeIf { it == "pickups" || it == "deliveries" }; navigator.openHome() }
+            "widget" -> if (prefs.askServer.first()) navigator.openWidget("link") else navigator.openHome()
+            "new-order" -> navigator.openNewOrder(custId = t.params["cust"], from = from)
             "customers" -> navigator.openCustomers(t.params["filter"] ?: "all")
             "customer" -> navigator.openCustomer(t.id, "push")
             "combined-bill" -> navigator.openCombinedBill(t.id)
-            "order" -> t.id.toIntOrNull()?.let { navigator.openOrder(it, "push") } ?: navigator.openHome()
+            "order" -> t.id.toIntOrNull()?.let { navigator.openOrder(it, from) } ?: navigator.openHome()
             "bill" -> t.id.toIntOrNull()?.let { navigator.openBill(it, "push") } ?: navigator.openHome()
             "earnings" -> { DeepLinks.setHint("earnings_period", t.params["period"]?.takeIf { it in setOf("today", "week", "month", "all") }); navigator.openEarnings() }
             "demo" -> { DeepLinks.setHint("demo", "1"); navigator.openHome() }
@@ -107,7 +111,7 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             "expenses" -> navigator.openExpenses("push")
             "leads" -> navigator.openLeads("push")
             "lead" -> navigator.openLead(t.id, "push")
-            "assistant" -> if (prefs.assistantOn.first()) navigator.openAssistant("push") else navigator.openHome()
+            "assistant" -> if (prefs.assistantOn.first()) navigator.openAssistant(from, t.params["start"]?.takeIf { it == "mic" || it == "camera" }.orEmpty()) else navigator.openHome()
             else -> navigator.openHome()
         }
     }
@@ -324,9 +328,19 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
 
         composable(
             Routes.ASSISTANT,
-            arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "home" }),
+            arguments = listOf(
+                navArgument("from") { type = NavType.StringType; defaultValue = "home" },
+                navArgument("start") { type = NavType.StringType; defaultValue = "" },
+            ),
         ) { entry ->
-            com.dailyworks.apnalaundry.ui.screens.assistant.AssistantScreen(shopVm, navigator, entry.arguments?.getString("from") ?: "home")
+            val from = entry.arguments?.getString("from") ?: "home"; val startWith = entry.arguments?.getString("start").orEmpty()
+            // On the WhatsApp assistant's engine where the server says so (1.0.38); read before anything is drawn.
+            val onServer by prefs.askServer.collectAsStateWithLifecycle(initialValue = null)
+            when (onServer) {
+                true -> com.dailyworks.apnalaundry.ui.screens.assistant.AskScreen(shopVm, navigator, from, startWith)
+                false -> com.dailyworks.apnalaundry.ui.screens.assistant.AssistantScreen(shopVm, navigator, from, startWith)
+                null -> Box(Modifier.fillMaxSize())
+            }
         }
 
         composable(
@@ -357,6 +371,12 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             com.dailyworks.apnalaundry.ui.screens.expenses.ExpenseFormScreen(shopVm, navigator, entry.arguments?.getString("id").orEmpty())
         }
 
+        composable(
+            Routes.WIDGET,
+            arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "link" }),
+        ) { entry ->
+            com.dailyworks.apnalaundry.ui.screens.widget.WidgetScreen(from = entry.arguments?.getString("from") ?: "link", navigator)
+        }
         composable(
             Routes.LEADS,
             arguments = listOf(navArgument("from") { type = NavType.StringType; defaultValue = "push" }),
@@ -409,6 +429,8 @@ fun AppNavGraph(navController: NavHostController, navigator: AppNavigator, shopV
             }
         },
     )
+    // The home screen widget the owner just added (1.0.38): "It is on your home screen", and the microphone.
+    com.dailyworks.apnalaundry.ui.screens.widget.WidgetAddedSheet()
     val shopReady by shopVm.shopReady.collectAsStateWithLifecycle()
     com.dailyworks.apnalaundry.ui.screens.staff.StaffLoadingGate(shopVm, active = li && access.isStaff && access.ownerPlanActive && !shopReady)
     // An existing number whose shop didn't come down at login: "Loading your shop…", never the sample shop.

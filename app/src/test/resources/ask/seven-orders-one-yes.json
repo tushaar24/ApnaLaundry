@@ -1,0 +1,916 @@
+{
+ "status": 200,
+ "success": true,
+ "messages": [
+  {
+   "id": "cmydqskob001v7dhavxx7tgq7",
+   "at": 1798853273004,
+   "from": "me",
+   "text": "Eknath Deshpande 2 shirt press\nLavanya Limaye 3 shirt press\nShubhangi Tendulkar 4 shirt press\nAbhinav Fernandes 5 shirt press\nHitesh Mahajan 6 shirt press\nPradnya Upadhyay 7 shirt press\nGirish Hegde 8 shirt press",
+   "kind": "text",
+   "done": true,
+   "clientId": "581e7251-5f72-4a3d-8307-90d4c6abb1cc"
+  },
+  {
+   "id": "cmydqso55002g7dha5ylm4nfo",
+   "at": 1798853277497,
+   "from": "assistant",
+   "text": "*Eknath Deshpande* · 5000001003\n_Iron Only_\n• 2 × Shirt — ₹20\n*Total: ₹20*",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Order save karo"
+    },
+    {
+     "id": "vo:service",
+     "title": "Service badlo"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3157",
+   "orderId": 3157,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:io",
+      "qty": 2,
+      "item": "Shirt",
+      "price": 10,
+      "amount": 20,
+      "weight": false,
+      "clothes": [],
+      "service": "Iron Only",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "io"
+     }
+    ],
+    "ready": true,
+    "total": 20,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k3",
+     "kind": "saved",
+     "name": "Eknath Deshpande",
+     "phone": "5000001003"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "io",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqso68002h7dhausi9kosy",
+   "at": 1798853277536,
+   "from": "assistant",
+   "text": "*Lavanya Limaye* · 5000001010\n_Iron Only_\n• 3 × Shirt — ₹30\n*Total: ₹30*",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Order save karo"
+    },
+    {
+     "id": "vo:service",
+     "title": "Service badlo"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3158",
+   "orderId": 3158,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:io",
+      "qty": 3,
+      "item": "Shirt",
+      "price": 10,
+      "amount": 30,
+      "weight": false,
+      "clothes": [],
+      "service": "Iron Only",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "io"
+     }
+    ],
+    "ready": true,
+    "total": 30,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k10",
+     "kind": "saved",
+     "name": "Lavanya Limaye",
+     "phone": "5000001010"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "io",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqso7a002i7dhawl5d26py",
+   "at": 1798853277575,
+   "from": "assistant",
+   "text": "*Shubhangi Tendulkar* · 5000001017\n_Iron Only_\n• 4 × Shirt — ₹40\n*Total: ₹40*",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Order save karo"
+    },
+    {
+     "id": "vo:service",
+     "title": "Service badlo"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3159",
+   "orderId": 3159,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:io",
+      "qty": 4,
+      "item": "Shirt",
+      "price": 10,
+      "amount": 40,
+      "weight": false,
+      "clothes": [],
+      "service": "Iron Only",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "io"
+     }
+    ],
+    "ready": true,
+    "total": 40,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k17",
+     "kind": "saved",
+     "name": "Shubhangi Tendulkar",
+     "phone": "5000001017"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "io",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqso8b002j7dhab8yeemjm",
+   "at": 1798853277611,
+   "from": "assistant",
+   "text": "*Abhinav Fernandes* · 5000001024\n_Iron Only_\n• 5 × Shirt — ₹50\n*Total: ₹50*",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Order save karo"
+    },
+    {
+     "id": "vo:service",
+     "title": "Service badlo"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3160",
+   "orderId": 3160,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:io",
+      "qty": 5,
+      "item": "Shirt",
+      "price": 10,
+      "amount": 50,
+      "weight": false,
+      "clothes": [],
+      "service": "Iron Only",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "io"
+     }
+    ],
+    "ready": true,
+    "total": 50,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k24",
+     "kind": "saved",
+     "name": "Abhinav Fernandes",
+     "phone": "5000001024"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "io",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqso9a002k7dha325st3cl",
+   "at": 1798853277646,
+   "from": "assistant",
+   "text": "*Hitesh Mahajan* · 5000001031\n_Iron Only_\n• 6 × Shirt — ₹60\n*Total: ₹60*",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Order save karo"
+    },
+    {
+     "id": "vo:service",
+     "title": "Service badlo"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3161",
+   "orderId": 3161,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:io",
+      "qty": 6,
+      "item": "Shirt",
+      "price": 10,
+      "amount": 60,
+      "weight": false,
+      "clothes": [],
+      "service": "Iron Only",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "io"
+     }
+    ],
+    "ready": true,
+    "total": 60,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k31",
+     "kind": "saved",
+     "name": "Hitesh Mahajan",
+     "phone": "5000001031"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "io",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqsoac002l7dhancmqfe6p",
+   "at": 1798853277684,
+   "from": "assistant",
+   "text": "*Pradnya Upadhyay* · 5000001038\n_Iron Only_\n• 7 × Shirt — ₹70\n*Total: ₹70*",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Order save karo"
+    },
+    {
+     "id": "vo:service",
+     "title": "Service badlo"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3162",
+   "orderId": 3162,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:io",
+      "qty": 7,
+      "item": "Shirt",
+      "price": 10,
+      "amount": 70,
+      "weight": false,
+      "clothes": [],
+      "service": "Iron Only",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "io"
+     }
+    ],
+    "ready": true,
+    "total": 70,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k38",
+     "kind": "saved",
+     "name": "Pradnya Upadhyay",
+     "phone": "5000001038"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "io",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqsobd002m7dhay1qaf1bt",
+   "at": 1798853277721,
+   "from": "assistant",
+   "text": "*Girish Hegde* · 5000001045\n_Iron Only_\n• 8 × Shirt — ₹80\n*Total: ₹80*",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "vo:save",
+     "title": "Order save karo"
+    },
+    {
+     "id": "vo:service",
+     "title": "Service badlo"
+    },
+    {
+     "id": "vo:cancel",
+     "title": "Cancel"
+    }
+   ],
+   "state": "saved",
+   "orderNo": "3163",
+   "orderId": 3163,
+   "card": {
+    "fee": 0,
+    "gst": false,
+    "also": [],
+    "kind": "order",
+    "note": "",
+    "says": [],
+    "lines": [
+     {
+      "kg": 0,
+      "key": "0:io",
+      "qty": 8,
+      "item": "Shirt",
+      "price": 10,
+      "amount": 80,
+      "weight": false,
+      "clothes": [],
+      "service": "Iron Only",
+      "asksKilos": false,
+      "asksPrice": false,
+      "serviceId": "io"
+     }
+    ],
+    "ready": true,
+    "total": 80,
+    "billNo": "",
+    "noDate": false,
+    "pickup": "SHOP",
+    "address": "",
+    "express": 0,
+    "missing": null,
+    "customer": {
+     "id": "k45",
+     "kind": "saved",
+     "name": "Girish Hegde",
+     "phone": "5000001045"
+    },
+    "delivery": "SHOP",
+    "discount": 0,
+    "services": [
+     {
+      "id": "wi",
+      "name": "Wash & Iron"
+     },
+     {
+      "id": "io",
+      "name": "Iron Only"
+     },
+     {
+      "id": "dc",
+      "name": "Dry Cleaning"
+     },
+     {
+      "id": "sh",
+      "name": "Shoe Cleaning"
+     },
+     {
+      "id": "bg",
+      "name": "Bag Cleaning"
+     },
+     {
+      "id": "cp",
+      "name": "Carpet Cleaning"
+     },
+     {
+      "id": "ct",
+      "name": "Curtain Cleaning"
+     },
+     {
+      "id": "le",
+      "name": "Leather Care"
+     },
+     {
+      "id": "ty",
+      "name": "Toy Cleaning"
+     },
+     {
+      "id": "sr",
+      "name": "Saree Rolling"
+     }
+    ],
+    "serviceId": "io",
+    "pickupDate": "",
+    "pickupTime": "",
+    "discountPct": 0,
+    "deliveryDate": "",
+    "deliveryTime": ""
+   }
+  },
+  {
+   "id": "cmydqsoc2002p7dha1rvuf69l",
+   "at": 1798853277746,
+   "from": "me",
+   "text": "haan sab save karo",
+   "kind": "text",
+   "done": true,
+   "clientId": "89b55fab-a252-48b5-aaad-a571f4107d4e"
+  },
+  {
+   "id": "cmydqspkt002z7dha3gtrjhoq",
+   "at": 1798853279357,
+   "from": "assistant",
+   "text": "✅ Order #3157 save ho gaya\n*Eknath Deshpande* · ₹20",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:bill:3157",
+     "title": "Bill bhejo"
+    }
+   ]
+  },
+  {
+   "id": "cmydqspm500317dhayndf2a94",
+   "at": 1798853279405,
+   "from": "assistant",
+   "text": "✅ Order #3158 save ho gaya\n*Lavanya Limaye* · ₹30",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:bill:3158",
+     "title": "Bill bhejo"
+    }
+   ]
+  },
+  {
+   "id": "cmydqspnj00347dhafv9rd5ws",
+   "at": 1798853279455,
+   "from": "assistant",
+   "text": "✅ Order #3159 save ho gaya\n*Shubhangi Tendulkar* · ₹40",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:bill:3159",
+     "title": "Bill bhejo"
+    }
+   ]
+  },
+  {
+   "id": "cmydqsppy00377dhagamm9s1p",
+   "at": 1798853279542,
+   "from": "assistant",
+   "text": "✅ Order #3160 save ho gaya\n*Abhinav Fernandes* · ₹50",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:bill:3160",
+     "title": "Bill bhejo"
+    }
+   ]
+  },
+  {
+   "id": "cmydqsprr003a7dhavbww6pyb",
+   "at": 1798853279608,
+   "from": "assistant",
+   "text": "✅ Order #3161 save ho gaya\n*Hitesh Mahajan* · ₹60",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:bill:3161",
+     "title": "Bill bhejo"
+    }
+   ]
+  },
+  {
+   "id": "cmydqspt5003b7dhal4w7vtbq",
+   "at": 1798853279657,
+   "from": "assistant",
+   "text": "✅ Order #3162 save ho gaya\n*Pradnya Upadhyay* · ₹70",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:bill:3162",
+     "title": "Bill bhejo"
+    }
+   ]
+  },
+  {
+   "id": "cmydqspua003c7dhav6h8742q",
+   "at": 1798853279698,
+   "from": "assistant",
+   "text": "✅ Order #3163 save ho gaya\n*Girish Hegde* · ₹80",
+   "kind": "text",
+   "lang": "hinglish",
+   "buttons": [
+    {
+     "id": "wx:bill:3163",
+     "title": "Bill bhejo"
+    }
+   ]
+  }
+ ],
+ "more": false,
+ "at": 1798853279704,
+ "busy": false
+}
